@@ -15,10 +15,10 @@ Use Node.js 22.18 or newer. Install the pinned dependencies with `npm ci --ignor
 Start Ollama on `127.0.0.1:11434` and download `qwen3.5:4b` once. Put a short, sanitized CI observation in a text file, then run:
 
 ```sh
-npm run handover -- observation.txt runs/example
+npm run handover -- observation.txt example
 ```
 
-Omega first summarizes the observation, then generates a handover with one next action. Each completed step is saved to a checkpoint. Run the same command after an interruption to resume, or to print the stored result for a finished run. Use a fresh state directory for each observation and run one process per directory. Keep the state directory out of Git since it contains the observation and model output.
+Omega first summarizes the observation, then generates a handover with one next action. Each completed step is saved in the local `runs/<case-name>` directory. Run the same command after an interruption to resume, or to print the stored result for a finished run. Use one process per case. The `runs/` directory is ignored by Git because it contains the observation and model output.
 
 ## Tooling
 

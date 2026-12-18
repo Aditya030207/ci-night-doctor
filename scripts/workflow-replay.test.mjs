@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -10,6 +10,7 @@ import { runLocalCase } from "../src/workflow.mjs";
 
 const observation = "Shipping check expected a free quote at 5000 cents and received a fee.";
 const attempts = "calls.log";
+const caseId = "shipping-test";
 
 function fixtureProvider(dir) {
   return {
@@ -30,7 +31,8 @@ if (process.argv[2] === "--interrupt") {
   const stateDir = process.argv[3];
   await runLocalCase({
     observation,
-    stateDir,
+    caseId,
+    stateRoot: stateDir,
     provider: fixtureProvider(stateDir),
     onCheckpoint(checkpoint) {
       if (checkpoint.phase === "after_superstep" && checkpoint.nextNodeIds.includes("handover")) {
@@ -51,7 +53,7 @@ if (process.argv[2] === "--interrupt") {
     assert.equal(signal, "SIGKILL");
     assert.equal(readFileSync(join(stateDir, attempts), "utf8"), "triage\n");
 
-    const options = { observation, stateDir, provider: fixtureProvider(stateDir) };
+    const options = { observation, caseId, stateRoot: stateDir, provider: fixtureProvider(stateDir) };
     const run = await runLocalCase(options);
     assert.equal(run.status, "succeeded");
     assert.match(JSON.stringify(run.output), /Reproduce the threshold mismatch/);
@@ -62,5 +64,14 @@ if (process.argv[2] === "--interrupt") {
     assert.deepEqual(reused.output, run.output);
     assert.equal(readFileSync(join(stateDir, attempts), "utf8"), "triage\nhandover\n");
     await assert.rejects(runLocalCase({ ...options, observation: "Different evidence" }), /different observation/);
+  });
+
+  test("checkpoint storage requires a case name and a real directory", async (t) => {
+    const stateRoot = mkdtempSync(join(tmpdir(), "night-doctor-checkpoint-"));
+    t.after(() => rmSync(stateRoot, { recursive: true, force: true }));
+    const options = { observation, stateRoot, provider: fixtureProvider(stateRoot) };
+    await assert.rejects(runLocalCase({ ...options, caseId: "invalid case" }), /Expected a case name/);
+    symlinkSync(stateRoot, join(stateRoot, caseId), "dir");
+    await assert.rejects(runLocalCase({ ...options, caseId }), /owner-controlled directory/);
   });
 }

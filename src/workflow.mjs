@@ -1,5 +1,18 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   AgentWorkflowRunner,
   OmegaRuntime,
@@ -26,18 +39,36 @@ const roles = [
   },
 ];
 
+const defaultStateRoot = fileURLToPath(new URL("../runs", import.meta.url));
+
+function ensureStateDirectory(path) {
+  mkdirSync(path, { recursive: true, mode: 0o700 });
+  const entry = lstatSync(path);
+  const uid = process.getuid?.();
+  if (!entry.isDirectory() || (uid !== undefined && (entry.uid !== uid || (entry.mode & 0o022) !== 0))) {
+    throw new Error("Checkpoint storage needs an owner-controlled directory.");
+  }
+}
+
 function readCase(path) {
+  let file;
   try {
-    return JSON.parse(readFileSync(path, "utf8"));
+    file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const entry = fstatSync(file);
+    if (!entry.isFile() || entry.size > 1024 * 1024) throw new Error("Invalid checkpoint file.");
+    return JSON.parse(readFileSync(file, "utf8"));
   } catch (error) {
     if (error.code === "ENOENT") return null;
     throw error;
+  } finally {
+    if (file !== undefined) closeSync(file);
   }
 }
 
 export async function runLocalCase({
   observation,
-  stateDir,
+  caseId,
+  stateRoot = defaultStateRoot,
   provider = createOllamaChatProvider({
     id: "ollama:qwen3.5:4b",
     model: "qwen3.5:4b",
@@ -52,7 +83,12 @@ export async function runLocalCase({
   if (typeof observation !== "string" || !observation.trim() || Buffer.byteLength(observation) > 4000) {
     throw new Error("Expected a short CI observation.");
   }
-  mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+  if (typeof caseId !== "string" || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(caseId)) {
+    throw new Error("Expected a case name with up to 64 lowercase letters, digits, hyphens or underscores.");
+  }
+  ensureStateDirectory(stateRoot);
+  const stateDir = join(stateRoot, caseId);
+  ensureStateDirectory(stateDir);
   const path = join(stateDir, "checkpoint.json");
   const saved = readCase(path);
   const input = { observation };
@@ -82,9 +118,13 @@ export async function runLocalCase({
     agents: [triage, handover],
     runtime: new OmegaRuntime({ providers: new ProviderRegistry().register(provider) }),
     onCheckpoint: (checkpoint) => {
-      const temporaryPath = `${path}.${process.pid}.tmp`;
-      writeFileSync(temporaryPath, JSON.stringify({ observation, model: provider.id, checkpoint }), { mode: 0o600 });
-      renameSync(temporaryPath, path);
+      const temporaryPath = join(stateDir, `checkpoint-${randomUUID()}.tmp`);
+      writeFileSync(temporaryPath, JSON.stringify({ observation, model: provider.id, checkpoint }), { flag: "wx", mode: 0o600 });
+      try {
+        renameSync(temporaryPath, path);
+      } finally {
+        rmSync(temporaryPath, { force: true });
+      }
       return onCheckpoint(checkpoint);
     },
   });
