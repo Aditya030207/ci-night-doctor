@@ -4,14 +4,25 @@ CI Night Doctor is a Night Shift project for reproducible functional CI regressi
 
 ## Local checks
 
-Use Node.js 22.18 or newer. Install the pinned dependencies with `npm ci`.
+Use Node.js 22.18 or newer. Install the pinned dependencies with `npm ci --ignore-scripts`.
 
 - `npm test` checks the shipping contract, including the threshold, surrounding values, and invalid inputs.
 - `npm run test:replay` checks that the independent verifier rejects a controlled off-by-one regression and accepts the known-good fixture. This test runs without credentials.
+- `npm run test:workflow` stops a child process after the triage checkpoint and verifies that Omega resumes at the handover. It uses a scripted model so it can run in CI without a model download or API key.
+
+## Run a local handover with Omega
+
+Start Ollama on `127.0.0.1:11434` and download `qwen3.5:4b` once. Put a short, sanitized CI observation in a text file, then run:
+
+```sh
+npm run handover -- observation.txt runs/example
+```
+
+Omega first summarizes the observation, then generates a handover with one next action. Each completed step is saved to a checkpoint. Run the same command after an interruption to resume, or to print the stored result for a finished run. Use a fresh state directory for each observation and run one process per directory. Keep the state directory out of Git since it contains the observation and model output.
 
 ## Tooling
 
-The project uses Tirion as the primary coding agent, Omega for orchestration, and SonarQube Cloud for the event quality gate. Codex assists with planning, protected tests and verification. The local fixture is a separate experiment from the live CI workflow and the qualifying six-hour shift.
+Tirion generated the initial shipping implementation, and Omega runs the local triage and handover. Codex assists with planning, protected tests and verification. SonarQube Cloud will provide the event quality gate once connected.
 
 ## Trust boundaries
 

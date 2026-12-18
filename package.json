@@ -8,7 +8,9 @@
   "engines": { "node": ">=22.18.0" },
   "scripts": {
     "test": "node --test sample/test/*.test.mjs",
-    "test:replay": "node --test scripts/shipping-replay.test.mjs"
+    "test:replay": "node --test scripts/shipping-replay.test.mjs",
+    "test:workflow": "node --test scripts/workflow-replay.test.mjs",
+    "handover": "node scripts/local-handover.mjs"
   },
   "dependencies": { "@future-agi/omega-core": "1.5.0" }
 }

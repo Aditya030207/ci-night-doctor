@@ -24,3 +24,4 @@ jobs:
       - run: npm run test:replay
         env:
           NIGHT_SHIFT_SOURCE: sample/src/quote.mjs
+      - run: npm run test:workflow
