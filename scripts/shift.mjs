@@ -54,6 +54,9 @@ async function runShift() {
     lastCheck = now;
     checks++;
     review = await reviewShipping();
+    if (review.status !== "ready_for_review" && review.reason && !notes.includes(review.reason)) {
+      notes.push(review.reason);
+    }
     emit({ event: "evidence_checked", check: checks, review });
     const observation = `Scheduled check ${checks}. Draft status: ${review.status}. Main SonarQube gate: ${review.mainGate ?? "unverified"}. ${review.reason ?? "The checked revision still matches the verified shipping candidate."}`;
     try {
