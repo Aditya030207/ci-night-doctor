@@ -4,7 +4,7 @@ import { setTimeout } from "node:timers/promises";
 import { renderMorningReport } from "../src/morning-report.mjs";
 import { reviewShippingDraft } from "../src/review-evidence.mjs";
 import { prepareShippingRepair, shippingObservation } from "../src/shipping-repair.mjs";
-import { openCaseDirectory, recordProgress, runLocalCase } from "../src/workflow.mjs";
+import { openCaseDirectory, recordProgress, runLocalCase, runScheduledReview } from "../src/workflow.mjs";
 
 const [shiftName, ...args] = process.argv.slice(2);
 const smoke = args.length === 1 && args[0] === "--smoke";
@@ -40,6 +40,7 @@ async function runShift() {
   }
 
   let checks = 0;
+  let completedReviews = 0;
   let review = initial?.review;
   let lastCheck = performance.now();
   let continuous = true;
@@ -60,7 +61,16 @@ async function runShift() {
     emit({ event: "evidence_checked", check: checks, review });
     const observation = `Scheduled check ${checks}. Draft status: ${review.status}. Main SonarQube gate: ${review.mainGate ?? "unverified"}. ${review.reason ?? "The checked revision still matches the verified shipping candidate."}`;
     try {
-      await runLocalCase({ observation, caseId: `check-${checks}`, stateRoot });
+      await runScheduledReview({
+        observation,
+        caseId: `check-${checks}`,
+        stateRoot,
+        onRetry() {
+          notes.push(`Omega resumed scheduled review ${checks} after a local model timeout.`);
+          emit({ event: "agents_retried_review", check: checks });
+        },
+      });
+      completedReviews++;
       emit({ event: "agents_finished_review", check: checks });
     } catch {
       notes.push(`The agents could not summarize scheduled check ${checks}. The evidence check is recorded.`);
@@ -74,8 +84,10 @@ async function runShift() {
   }
   const report = renderMorningReport({ startedAt, endedAt, checks, repair: initial?.repair, review, notes, smoke });
   await writeFile(join(stateRoot, "morning-report.md"), report, { flag: "wx", mode: 0o600 });
-  emit({ event: "shift_finished", smoke, elapsedMs: Math.floor(performance.now() - start), checks, continuous });
-  if (!continuous || initial?.repair?.status !== "verified" || review?.status !== "ready_for_review") process.exitCode = 1;
+  emit({ event: "shift_finished", smoke, elapsedMs: Math.floor(performance.now() - start), checks, completedReviews, continuous });
+  if (!continuous || completedReviews !== checks || initial?.repair?.status !== "verified" || review?.status !== "ready_for_review") {
+    process.exitCode = 1;
+  }
 }
 
 if (!shiftName || (args.length !== 0 && !smoke)) {

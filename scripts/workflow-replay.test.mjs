@@ -7,13 +7,13 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { renderMorningReport } from "../src/morning-report.mjs";
-import { runLocalCase } from "../src/workflow.mjs";
+import { runLocalCase, runScheduledReview } from "../src/workflow.mjs";
 
 const observation = "Shipping check expected a free quote at 5000 cents and received a fee.";
 const attempts = "calls.log";
 const caseId = "shipping-test";
 
-function fixtureProvider(dir) {
+function fixtureProvider(dir, { handoverTimeouts = 0 } = {}) {
   return {
     id: "proof-scripted",
     supports: ["text"],
@@ -21,6 +21,10 @@ function fixtureProvider(dir) {
       const text = request.messages.map((message) => message.content).join(" ");
       const role = text.includes("next action") && text.includes("Original observation:") ? "handover" : "triage";
       appendFileSync(join(dir, attempts), role + "\n");
+      if (role === "handover" && handoverTimeouts > 0) {
+        handoverTimeouts--;
+        throw new Error("The model call ran for 90000 ms (totalTimeoutMs).");
+      }
       return {
         content: role === "triage" ? "The free shipping threshold assertion failed." : "Reproduce the threshold mismatch.",
       };
@@ -76,6 +80,28 @@ if (process.argv[2] === "--interrupt") {
     symlinkSync(stateRoot, join(stateRoot, caseId), "dir");
     await assert.rejects(runLocalCase({ ...options, caseId }), /owner-controlled directory/);
   });
+
+  for (const handoverTimeouts of [1, 2]) {
+    test(`resumes the scheduled review after ${handoverTimeouts} model timeout attempts`, async (t) => {
+      const stateRoot = mkdtempSync(join(tmpdir(), "night-doctor-review-retry-"));
+      t.after(() => rmSync(stateRoot, { recursive: true, force: true }));
+      let retries = 0;
+      const review = runScheduledReview({
+        observation,
+        caseId,
+        stateRoot,
+        provider: fixtureProvider(stateRoot, { handoverTimeouts }),
+        onRetry: () => { retries++; },
+      });
+      if (handoverTimeouts === 1) {
+        assert.equal((await review).status, "succeeded");
+      } else {
+        await assert.rejects(review, /totalTimeoutMs/);
+      }
+      assert.equal(retries, 1);
+      assert.equal(readFileSync(join(stateRoot, attempts), "utf8"), "triage\nhandover\nhandover\n");
+    });
+  }
 
   test("runs repair between the agents and reuses its verified receipt", async (t) => {
     const stateRoot = mkdtempSync(join(tmpdir(), "night-doctor-repair-proof-"));
