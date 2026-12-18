@@ -28,7 +28,7 @@ function fixtureProvider(dir) {
 }
 
 if (process.argv[2] === "--interrupt") {
-  const stateDir = process.argv[3];
+  const stateDir = process.cwd();
   await runLocalCase({
     observation,
     caseId,
@@ -44,7 +44,8 @@ if (process.argv[2] === "--interrupt") {
   test("restarts after a real interruption and never repeats completed triage", { timeout: 15000 }, async (t) => {
     const stateDir = mkdtempSync(join(tmpdir(), "night-doctor-checkpoint-"));
     t.after(() => rmSync(stateDir, { recursive: true, force: true }));
-    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "--interrupt", stateDir], {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "--interrupt"], {
+      cwd: stateDir,
       stdio: "inherit",
     });
     t.after(() => child.kill());
