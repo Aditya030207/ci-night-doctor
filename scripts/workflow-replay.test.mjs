@@ -101,16 +101,32 @@ if (process.argv[2] === "--interrupt") {
 
   test("the morning report only asks for draft review after repair and checks pass", () => {
     const run = { startedAt: "2026-12-18T00:00:00Z", endedAt: "2026-12-18T00:10:00Z", checks: 1 };
-    const review = { status: "ready_for_review" };
-    assert.match(renderMorningReport({ ...run, review }), /Inspect the hold/);
+    const review = { status: "ready_for_review", shipping: true, sonar: true, sourceMatches: true, mainGate: "OK" };
+    assert.match(renderMorningReport({ ...run, review }), /Inspect the local repair results/);
 
     const repair = {
       status: "verified",
       evidence: { candidatePassed: 5, failingFailed: 1, subtotalCents: 5000, expectedFeeCents: 0, observedFeeCents: 499 },
     };
     const report = renderMorningReport({ ...run, repair, review });
-    assert.match(report, /499 cents/);
+    assert.match(report, /^# Good morning from CI Night Doctor/);
+    assert.match(report, /\$50\.00.*\$4\.99.*\$0\.00/);
     assert.match(report, /Review the draft/);
     assert.ok(report.endsWith("\n"));
+
+    const oldReason = "The candidate source or a required check did not match the reviewed revision.";
+    const pilot = renderMorningReport({
+      ...run,
+      repair,
+      smoke: true,
+      review: { ...review, status: "held", mainGate: "ERROR", reason: oldReason },
+      notes: [oldReason],
+    });
+    assert.match(pilot, /\*\*Pilot run\*\*/);
+    assert.match(pilot, /GitHub Actions passed on the draft revision/);
+    assert.match(pilot, /SonarQube passed on the draft revision/);
+    assert.match(pilot, /SonarQube gate on `main` failed/);
+    assert.match(pilot, /\*\*Needs you\*\* Open SonarQube/);
+    assert.ok(!pilot.includes(oldReason));
   });
 }

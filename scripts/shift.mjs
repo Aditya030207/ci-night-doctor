@@ -69,11 +69,10 @@ async function runShift() {
   }
 
   const endedAt = new Date().toISOString();
-  if (smoke) notes.unshift("This is a short verification run.");
   if (initial?.repair?.status !== "verified" && review?.status === "ready_for_review") {
     review = { ...review, status: "held", reason: "This run did not verify its local repair." };
   }
-  const report = renderMorningReport({ startedAt, endedAt, checks, repair: initial?.repair, review, notes });
+  const report = renderMorningReport({ startedAt, endedAt, checks, repair: initial?.repair, review, notes, smoke });
   await writeFile(join(stateRoot, "morning-report.md"), report, { flag: "wx", mode: 0o600 });
   emit({ event: "shift_finished", smoke, elapsedMs: Math.floor(performance.now() - start), checks, continuous });
   if (!continuous || initial?.repair?.status !== "verified" || review?.status !== "ready_for_review") process.exitCode = 1;
