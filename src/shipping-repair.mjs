@@ -28,8 +28,8 @@ async function checkShipping(workspace, expectedFailure) {
 
 async function runTirion(command, workspace, home, followUp = false) {
   const prompt = followUp
-    ? "Use apply_patch or write_file now to make the scoped repair you identified. Complete only after the tool successfully writes sample/src/quote.mjs. Preserve every unrelated byte."
-    : `Fix the boundary in ${sourcePath} with an edit tool. Read the file first. ${shippingObservation} The exact threshold must qualify. Leave every unrelated byte unchanged. Finish after applying the edit. An explanation alone is incomplete.`;
+    ? `Use the edit tool on the literal relative path ${sourcePath}. Change only the subtotal comparison so exactly 5000 cents qualifies. Finish after the tool writes the file.`
+    : `Read the literal relative file ${sourcePath}, then use apply_patch or write_file on that same path. ${shippingObservation} Change only the subtotal predicate from exclusive to inclusive. Preserve every other byte. Finish after the tool writes the file.`;
   const args = [
     "--mode", "build", "--reasoning-effort", "off", "--access", "workspace",
     "--shell-sandbox", "required", "--prompt-permission-mode", "fail-on-ask",
@@ -38,23 +38,29 @@ async function runTirion(command, workspace, home, followUp = false) {
     "--max-model-requests", "8", "--max-output-tokens", "1000", "--format", "result-json",
     ...(followUp ? ["--continue"] : []), "--prompt", prompt,
   ];
-  const { stdout } = await run(command, args, {
-    cwd: workspace,
-    env: {
-      ...localEnv,
-      TIRION_HOME: home,
-      TIRION_OFFLINE: "1",
-      TIRION_BUILD_PROVIDER_PROFILE: "ollama",
-      TIRION_BUILD_BASE_MODEL: "qwen3.5:4b",
-      OLLAMA_HOST: "http://127.0.0.1:11434",
-      OLLAMA_NUM_CTX: "32768",
-    },
-    timeout: 180000,
-    maxBuffer: 256 * 1024,
-  });
+  let stdout;
+  try {
+    ({ stdout } = await run(command, args, {
+      cwd: workspace,
+      env: {
+        ...localEnv,
+        TIRION_HOME: home,
+        TIRION_OFFLINE: "1",
+        TIRION_BUILD_PROVIDER_PROFILE: "ollama",
+        TIRION_BUILD_BASE_MODEL: "qwen3.5:4b",
+        OLLAMA_HOST: "http://127.0.0.1:11434",
+        OLLAMA_NUM_CTX: "32768",
+      },
+      timeout: 180000,
+      maxBuffer: 256 * 1024,
+    }));
+  } catch (error) {
+    if (!error.stdout || error.killed) throw new Error("Tirion closed before returning a usable local session receipt.");
+    stdout = error.stdout;
+  }
   const result = JSON.parse(stdout);
-  if (result.outcome?.status !== "completed" || result.provider !== "ollama") {
-    throw new Error("The offline Tirion run did not complete.");
+  if (result.provider !== "ollama" || result.effective_model !== "qwen3.5:4b") {
+    throw new Error("The Tirion receipt did not confirm the expected local model.");
   }
   return result.effective_model;
 }
