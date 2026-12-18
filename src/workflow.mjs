@@ -15,13 +15,17 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   AgentWorkflowRunner,
+  FileOmegaDurableTaskJournalStore,
   OmegaRuntime,
   ProviderRegistry,
+  ToolRegistry,
   agentStep,
   createOllamaChatProvider,
   defineWorkflow,
   inputStep,
   outputStep,
+  tool,
+  toolStep,
 } from "@future-agi/omega-core";
 
 const roles = [
@@ -50,6 +54,16 @@ function ensureStateDirectory(path) {
   }
 }
 
+export function openCaseDirectory(caseId, stateRoot = defaultStateRoot) {
+  if (typeof caseId !== "string" || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(caseId)) {
+    throw new Error("Expected a case name with up to 64 lowercase letters, digits, hyphens or underscores.");
+  }
+  ensureStateDirectory(stateRoot);
+  const stateDir = join(stateRoot, caseId);
+  ensureStateDirectory(stateDir);
+  return stateDir;
+}
+
 function readCase(path) {
   let file;
   try {
@@ -65,16 +79,25 @@ function readCase(path) {
   }
 }
 
+export function recordProgress(stateDir, event) {
+  writeFileSync(join(stateDir, "events.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...event })}\n`, {
+    flag: constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    mode: 0o600,
+  });
+}
+
 export async function runLocalCase({
   observation,
   caseId,
   stateRoot = defaultStateRoot,
+  repairShipping,
+  reviewShipping,
   provider = createOllamaChatProvider({
     id: "ollama:qwen3.5:4b",
     model: "qwen3.5:4b",
     baseUrl: "http://127.0.0.1:11434",
     think: false,
-    numCtx: 4096,
+    numCtx: 32768,
     options: { num_predict: 256 },
     totalTimeoutMs: 90_000,
   }),
@@ -83,48 +106,99 @@ export async function runLocalCase({
   if (typeof observation !== "string" || !observation.trim() || Buffer.byteLength(observation) > 4000) {
     throw new Error("Expected a short CI observation.");
   }
-  if (typeof caseId !== "string" || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(caseId)) {
-    throw new Error("Expected a case name with up to 64 lowercase letters, digits, hyphens or underscores.");
-  }
-  ensureStateDirectory(stateRoot);
-  const stateDir = join(stateRoot, caseId);
-  ensureStateDirectory(stateDir);
+  const stateDir = openCaseDirectory(caseId, stateRoot);
+  if (reviewShipping && !repairShipping) throw new Error("Draft review requires a verified repair workflow.");
   const path = join(stateDir, "checkpoint.json");
   const saved = readCase(path);
   const input = { observation };
-  if (saved && (saved.observation !== observation || saved.model !== provider.id)) {
-    throw new Error("Checkpoint belongs to a different observation or model.");
+  const workflowId = reviewShipping ? "local-shipping-review-v1" :
+    repairShipping ? "local-shipping-repair-v1" : "local-ci-handover-v1";
+  const repairKey = repairShipping?.key;
+  if (saved && (saved.observation !== observation || saved.model !== provider.id ||
+    (saved.workflowId ?? "local-ci-handover-v1") !== workflowId || saved.repairKey !== repairKey)) {
+    throw new Error("Checkpoint belongs to a different observation, model, workflow or source fixture.");
   }
 
   const [triage, handover] = roles.map((role) => ({ ...role, model: provider.id }));
+  const tools = new ToolRegistry();
+  const repairSteps = [];
+  if (repairShipping) {
+    tools.register(tool({
+      name: "repair_shipping",
+      description: "Run Tirion and protected checks for the controlled shipping fixture.",
+      inputSchema: {},
+      execute: repairShipping.run,
+    }));
+    repairSteps.push(toolStep("repair", "repair_shipping", { arguments: {} }));
+  }
+  if (reviewShipping) {
+    tools.register(tool({
+      name: "review_shipping",
+      description: "Read GitHub and SonarQube evidence for the existing demo draft.",
+      inputSchema: { repairStatus: "string" },
+      execute: ({ repairStatus }) => repairStatus === "verified"
+        ? reviewShipping()
+        : { status: "held", reason: "The local candidate must pass verification before draft review." },
+    }));
+    repairSteps.push(toolStep("review", "review_shipping", { arguments: { repairStatus: "{{nodes.repair.content.status}}" } }));
+  }
+  const handoverContext = [
+    "Original observation: {{input.observation}}\nTriage: {{nodes.triage.content}}",
+    ...(repairShipping ? ["Protected verifier outcome: {{nodes.repair.content.status}}"] : []),
+    ...(reviewShipping ? ["Draft review status: {{nodes.review.content.status}}"] : []),
+  ].join("\n");
   const { workflow } = defineWorkflow({
-    id: "local-ci-handover-v1",
+    id: workflowId,
     name: "Local CI handover",
     steps: [
       inputStep(),
       agentStep("triage", triage, { input: "{{input.observation}}" }),
+      ...repairSteps,
       agentStep("handover", handover, {
-        input: "Original observation: {{input.observation}}\nTriage: {{nodes.triage.content}}",
+        input: handoverContext,
       }),
       outputStep("result", { inputFrom: "nodes.handover.content" }),
     ],
   });
 
   if (saved?.checkpoint.phase === "finished") {
-    return { status: "succeeded", reused: true, output: saved.checkpoint.state.nodes.result };
+    recordProgress(stateDir, { event: "result_reused" });
+    return {
+      status: "succeeded",
+      reused: true,
+      output: saved.checkpoint.state.nodes.result,
+      repair: saved.checkpoint.state.nodes.repair?.content,
+      review: saved.checkpoint.state.nodes.review?.content,
+    };
   }
 
+  const journalPath = join(stateDir, "tool-journal.jsonl");
+  const existingJournal = lstatSync(journalPath, { throwIfNoEntry: false });
+  if (repairShipping && existingJournal && !existingJournal.isFile()) {
+    throw new Error("Invalid repair journal file.");
+  }
+  recordProgress(stateDir, { event: saved ? "workflow_resumed" : "workflow_started" });
   const runner = new AgentWorkflowRunner({
     agents: [triage, handover],
-    runtime: new OmegaRuntime({ providers: new ProviderRegistry().register(provider) }),
+    runtime: new OmegaRuntime({ tools, providers: new ProviderRegistry().register(provider) }),
+    journal: repairShipping ? { store: new FileOmegaDurableTaskJournalStore(journalPath), runId: caseId } : undefined,
     onCheckpoint: (checkpoint) => {
       const temporaryPath = join(stateDir, `checkpoint-${randomUUID()}.tmp`);
-      writeFileSync(temporaryPath, JSON.stringify({ observation, model: provider.id, checkpoint }), { flag: "wx", mode: 0o600 });
+      writeFileSync(temporaryPath, JSON.stringify({ observation, model: provider.id, workflowId, repairKey, checkpoint }), {
+        flag: "wx",
+        mode: 0o600,
+      });
       try {
         renameSync(temporaryPath, path);
       } finally {
         rmSync(temporaryPath, { force: true });
       }
+      recordProgress(stateDir, {
+        event: "checkpoint_saved",
+        phase: checkpoint.phase,
+        completed: checkpoint.completedNodeIds,
+        next: checkpoint.nextNodeIds,
+      });
       return onCheckpoint(checkpoint);
     },
   });
@@ -135,5 +209,10 @@ export async function runLocalCase({
     const failed = result.steps.find((step) => step.error);
     throw new Error(failed?.error || `Omega workflow returned ${result.status}.`);
   }
-  return result;
+  const lastCheckpoint = result.checkpoints.at(-1);
+  return {
+    ...result,
+    repair: lastCheckpoint?.state.nodes.repair?.content,
+    review: lastCheckpoint?.state.nodes.review?.content,
+  };
 }

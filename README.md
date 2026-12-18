@@ -20,9 +20,24 @@ npm run handover -- observation.txt example
 
 Omega first summarizes the observation, then generates a handover with one next action. Each completed step is saved in the local `runs/<case-name>` directory. Run the same command after an interruption to resume, or to print the stored result for a finished run. Use one process per case. The `runs/` directory is ignored by Git because it contains the observation and model output.
 
+## Run the shipping repair and shift
+
+Use the `qwen3.5:4b` model on local Ollama. Start Ollama with `OLLAMA_CONTEXT_LENGTH=32768` and `OLLAMA_NO_CLOUD=1`. Put Tirion on `PATH` or set `TIRION_BIN` to the executable as shown in `.env.example`.
+
+```sh
+npm run repair:demo -- shipping-repair
+npm run repair:demo -- shipping-review --review
+npm run shift -- pilot --smoke
+npm run shift -- night-shift
+```
+
+The repair demo introduces the isolated shipping threshold regression, reproduces it with protected tests, and calls Tirion in a scratch workspace. It accepts only the expected one-line repair and reruns the tests. The optional review checks public GitHub and SonarQube data for the demo draft, including the exact candidate source, action app and SonarQube app. Use a new case name to start a new run, and reuse the same case name to load its checkpoint.
+
+The shift runs the repair once and schedules ongoing GitHub and SonarQube evidence checks. Omega triages each observation and generates the handover. The coordinator saves timestamped events and a Morning Report containing verified facts and any holds. `--smoke` runs a short pilot. The full shift runs for six hours and ten minutes with checks every fifteen minutes. Keep the machine running and the configured Ollama server available throughout.
+
 ## Tooling
 
-Tirion generated the initial shipping implementation, and Omega runs the local triage and handover. Codex assists with planning, protected tests and verification. SonarQube Cloud automatically analyzes changes to the default branch.
+Tirion generated the initial shipping implementation, the repair candidate and the first implementation of the Morning Report. Omega schedules the workflow steps and saves their progress. Codex assists with review, integration, protected tests and verification. SonarQube Cloud automatically analyzes changes to the default branch.
 
 ## Demo evidence
 
@@ -38,4 +53,4 @@ The first public `main` run passed the shipping suite, the independent verifier 
 
 The Sample CI workflow runs with read-only repository permissions, pins its Actions releases, and disables persisted checkout credentials. The repair experiment keeps the verification files outside the candidate workspace and checks the original assertions. Raw tool sessions and logs stay local. The initial shipping implementation was written with Tirion's local model; Codex corrected its Node import during review.
 
-Automated intake, candidate-specific gate checks, draft reconciliation and the qualifying unattended shift are later milestones.
+The automated review uses the existing demo draft. General intake and automated draft creation are later milestones.

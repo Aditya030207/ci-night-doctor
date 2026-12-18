@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { renderMorningReport } from "../src/morning-report.mjs";
 import { runLocalCase } from "../src/workflow.mjs";
 
 const observation = "Shipping check expected a free quote at 5000 cents and received a fee.";
@@ -74,5 +75,42 @@ if (process.argv[2] === "--interrupt") {
     await assert.rejects(runLocalCase({ ...options, caseId: "invalid case" }), /Expected a case name/);
     symlinkSync(stateRoot, join(stateRoot, caseId), "dir");
     await assert.rejects(runLocalCase({ ...options, caseId }), /owner-controlled directory/);
+  });
+
+  test("runs repair between the agents and reuses its verified receipt", async (t) => {
+    const stateRoot = mkdtempSync(join(tmpdir(), "night-doctor-repair-proof-"));
+    t.after(() => rmSync(stateRoot, { recursive: true, force: true }));
+    const receipt = { status: "verified", evidence: { candidatePassed: 5 } };
+    const repairShipping = {
+      key: "fixture-revision",
+      async run() {
+        appendFileSync(join(stateRoot, attempts), "repair\n");
+        return receipt;
+      },
+    };
+    const options = { observation, caseId, stateRoot, provider: fixtureProvider(stateRoot), repairShipping };
+    const first = await runLocalCase(options);
+    const second = await runLocalCase(options);
+    assert.deepEqual(first.repair, receipt);
+    assert.deepEqual(second.repair, receipt);
+    assert.equal(second.reused, true);
+    assert.equal(readFileSync(join(stateRoot, attempts), "utf8"), "triage\nrepair\nhandover\n");
+    await assert.rejects(runLocalCase({ ...options, repairShipping: { ...repairShipping, key: "different-fixture" } }),
+      /different observation, model, workflow or source fixture/);
+  });
+
+  test("the morning report only asks for draft review after repair and checks pass", () => {
+    const run = { startedAt: "2026-12-18T00:00:00Z", endedAt: "2026-12-18T00:10:00Z", checks: 1 };
+    const review = { status: "ready_for_review" };
+    assert.match(renderMorningReport({ ...run, review }), /Inspect the hold/);
+
+    const repair = {
+      status: "verified",
+      evidence: { candidatePassed: 5, failingFailed: 1, subtotalCents: 5000, expectedFeeCents: 0, observedFeeCents: 499 },
+    };
+    const report = renderMorningReport({ ...run, repair, review });
+    assert.match(report, /499 cents/);
+    assert.match(report, /Review the draft/);
+    assert.ok(report.endsWith("\n"));
   });
 }
