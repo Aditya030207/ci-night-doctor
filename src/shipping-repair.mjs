@@ -11,7 +11,7 @@ const testPath = "sample/test/quote.test.mjs";
 const correctComparison = "subtotalCents >= 5000";
 const boundaryTest = "standard domestic shipping is free at exactly 5000 cents";
 const localEnv = { PATH: process.env.PATH, TMPDIR: tmpdir() };
-const tirionTimeoutMs = process.env.GITHUB_ACTIONS === "true" ? 8 * 60_000 : 3 * 60_000;
+const tirionTimeoutMinutes = process.env.GITHUB_ACTIONS === "true" ? 18 : 3;
 
 export const shippingObservation = "Controlled shipping fixture: a one-item domestic standard order at 5000 cents returned a 499-cent fee instead of a free quote. The four other shipping tests passed. Monetary values are integer cents.";
 
@@ -52,11 +52,12 @@ async function runTirion(command, workspace, home, followUp = false) {
         OLLAMA_HOST: "http://127.0.0.1:11434",
         OLLAMA_NUM_CTX: "32768",
       },
-      timeout: tirionTimeoutMs,
+      timeout: tirionTimeoutMinutes * 60_000,
       maxBuffer: 256 * 1024,
     }));
   } catch (error) {
-    if (!error.stdout || error.killed) throw new Error("Tirion closed before returning a usable local session receipt.");
+    if (error.killed) throw new Error(`Tirion timed out after ${tirionTimeoutMinutes} minutes.`);
+    if (!error.stdout) throw new Error("Tirion closed before returning a usable local session receipt.");
     stdout = error.stdout;
   }
   const result = JSON.parse(stdout);

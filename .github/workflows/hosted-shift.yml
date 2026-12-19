@@ -1,4 +1,5 @@
 name: Hosted night shift verification
+run-name: Hosted night shift (${{ inputs.mode || 'pilot' }})
 
 on:
   push:
