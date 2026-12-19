@@ -1,0 +1,59 @@
+name: 4:30 AM IST Night Shift status
+
+on:
+  schedule:
+    # Start ahead of the requested time to allow for GitHub's queue.
+    - cron: '43 22 19 12 *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+
+jobs:
+  report:
+    if: github.repository == 'Aditya030207/ci-night-doctor'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Publish the hosted shift status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          heading="Night Shift status"
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            [[ $(date -u +%Y) == 2026 ]] || exit 0
+            heading="4:30 AM IST Night Shift status"
+            target=$(date -u -d '2026-12-19 23:00:00 UTC' +%s)
+            remaining=$((target - $(date -u +%s)))
+            if (( remaining > 0 )); then
+              sleep "$remaining"
+            fi
+          fi
+
+          recent=$(date -u -d '12 hours ago' +%FT%TZ)
+          run=$(gh run list --workflow hosted-shift.yml --branch main --event workflow_dispatch \
+            --created ">=$recent" --limit 20 --json displayTitle,databaseId,status,conclusion,url \
+            --jq '[.[] | select(.displayTitle == "Hosted night shift (full)")][0] // empty')
+
+          {
+            printf '# Good morning\n\n%s · %s\n\n' "$heading" "$(TZ=Asia/Kolkata date '+%d %b %Y, %I:%M %p IST')"
+            if [[ -z "$run" ]]; then
+              printf 'No full hosted shift was started in the last 12 hours.\n'
+              exit 0
+            fi
+            run_id=$(jq -r '.databaseId' <<< "$run")
+            status=$(jq -r 'if .status == "completed" then .conclusion else .status end' <<< "$run")
+            printf 'Full shift status: **%s**. [Open the live run and its evidence](%s).\n\n' "$status" "$(jq -r '.url' <<< "$run")"
+            gh run view "$run_id" --json jobs \
+              --jq '.jobs[] | "- " + .name + ": " + (if .status == "completed" then .conclusion else .status end)'
+            if [[ "$status" == success ]]; then
+              evidence=$(mktemp -d)
+              gh run download "$run_id" --name shift-evidence --dir "$evidence"
+              printf '\n'
+              cat "$evidence/morning-report.md"
+            else
+              printf '\nOpen the live run for its final status and any evidence produced.\n'
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
