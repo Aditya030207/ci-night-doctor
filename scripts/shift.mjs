@@ -16,7 +16,6 @@ async function runShift() {
   const duration = smoke ? 2 * minute : 370 * minute;
   const startedAt = new Date().toISOString();
   const start = performance.now();
-  const deadline = start + duration;
   await writeFile(join(stateRoot, "shift-start.json"), JSON.stringify({ startedAt, duration, interval, smoke }), {
     flag: "wx",
     mode: 0o600,
@@ -43,6 +42,7 @@ async function runShift() {
   let completedReviews = 0;
   let review = initial?.review;
   let lastCheck = performance.now();
+  const deadline = (smoke ? lastCheck : start) + duration;
   let continuous = true;
   while (lastCheck < deadline) {
     await setTimeout(Math.max(0, Math.min(lastCheck + interval, deadline) - performance.now()));

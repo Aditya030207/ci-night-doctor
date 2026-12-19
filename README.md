@@ -35,7 +35,7 @@ On a Mac laptop, use `npm run shift:mac -- night-shift` and keep the adapter con
 
 The repair demo introduces the isolated shipping threshold regression, reproduces it with protected tests, and calls Tirion in a scratch workspace. It accepts only the expected one-line repair and reruns the tests. The optional review checks public GitHub and SonarQube data for the demo draft, including the exact candidate source, action app and SonarQube app. Use a new case name to start a new run, and reuse the same case name to load its checkpoint.
 
-The shift runs the repair once and schedules ongoing GitHub and SonarQube evidence checks. Omega triages each observation and generates the handover. On a local model timeout, Omega retries the incomplete review once from its saved checkpoint. The coordinator saves timestamped events and a Morning Report containing verified facts and any holds. `--smoke` runs a short pilot. The full shift runs for six hours and ten minutes with checks every fifteen minutes. Keep the machine running and the configured Ollama server available throughout.
+The shift runs the repair once and schedules ongoing GitHub and SonarQube evidence checks. Omega triages each observation and generates the handover. On a local model timeout, Omega retries the incomplete review once from its saved checkpoint. The coordinator saves timestamped events and a Morning Report containing verified facts and any holds. `--smoke` schedules two minutes of reviews after the initial repair attempt finishes. The full shift runs for six hours and ten minutes with checks every fifteen minutes. Keep the machine running and the configured Ollama server available throughout.
 
 ## Tooling
 
