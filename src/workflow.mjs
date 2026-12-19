@@ -216,3 +216,14 @@ export async function runLocalCase({
     review: lastCheckpoint?.state.nodes.review?.content,
   };
 }
+
+export async function runScheduledReview({ observation, caseId, stateRoot, provider, onRetry = () => {} }) {
+  const options = { observation, caseId, stateRoot, provider };
+  try {
+    return await runLocalCase(options);
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.includes("totalTimeoutMs")) throw error;
+    onRetry();
+    return runLocalCase(options);
+  }
+}

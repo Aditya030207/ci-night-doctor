@@ -1,0 +1,102 @@
+name: Hosted night shift verification
+
+on:
+  push:
+    branches: [morning-report-handover]
+    paths:
+      - '.github/workflows/hosted-shift.yml'
+      - 'scripts/setup-hosted-shift.sh'
+      - 'scripts/shift.mjs'
+      - 'src/shift-handoff.mjs'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Verify a short pilot or the full unattended shift
+        type: choice
+        options: [pilot, full]
+        default: pilot
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hosted-night-shift
+  cancel-in-progress: false
+
+jobs:
+  first:
+    name: Repair and first review window
+    if: github.repository == 'Aditya030207/ci-night-doctor'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    timeout-minutes: 230
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test && npm run test:replay && npm run test:workflow
+      - run: bash scripts/setup-hosted-shift.sh
+      - name: Run the first window with Tirion and Omega
+        env:
+          MODE: ${{ inputs.mode || 'pilot' }}
+          NIGHT_SHIFT_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          args=(--first-segment)
+          if [[ "$MODE" == pilot ]]; then args+=(--smoke); fi
+          npm run shift -- hosted "${args[@]}"
+      - name: Publish only the structured completed-work log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: first-window
+          path: runs/hosted/events.jsonl
+          if-no-files-found: warn
+          retention-days: 7
+
+  last:
+    name: Restore completed work and finish the shift
+    needs: first
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    timeout-minutes: 230
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: bash scripts/setup-hosted-shift.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: first-window
+          path: runs/hosted
+      - name: Resume the same shift and produce the Morning Report
+        env:
+          MODE: ${{ inputs.mode || 'pilot' }}
+          NIGHT_SHIFT_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          args=(--last-segment)
+          if [[ "$MODE" == pilot ]]; then args+=(--smoke); fi
+          npm run shift -- hosted "${args[@]}"
+      - name: Publish the structured log and Morning Report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shift-evidence
+          path: |
+            runs/hosted/events.jsonl
+            runs/hosted/morning-report.md
+          if-no-files-found: warn
+          retention-days: 7

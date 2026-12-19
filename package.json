@@ -12,7 +12,8 @@
     "test:workflow": "node --test scripts/workflow-replay.test.mjs",
     "handover": "node scripts/local-handover.mjs",
     "repair:demo": "node scripts/shipping-repair.mjs",
-    "shift": "node scripts/shift.mjs"
+    "shift": "node scripts/shift.mjs",
+    "shift:mac": "sh scripts/shift-on-mac.sh"
   },
   "dependencies": { "@future-agi/omega-core": "1.5.0" }
 }

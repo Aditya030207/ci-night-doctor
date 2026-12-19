@@ -11,8 +11,12 @@ const draftUrl = `https://github.com/${repo}/pull/1`;
 const projectUrl = `https://sonarcloud.io/project/overview?id=${project}`;
 
 async function readJson(url) {
+  const headers = { Accept: "application/json", "User-Agent": "CI-Night-Doctor" };
+  if (url.startsWith(`${githubApi}/`) && process.env.NIGHT_SHIFT_GITHUB_TOKEN) {
+    headers.Authorization = `Bearer ${process.env.NIGHT_SHIFT_GITHUB_TOKEN}`;
+  }
   const response = await fetch(url, {
-    headers: { Accept: "application/json", "User-Agent": "CI-Night-Doctor" },
+    headers,
     redirect: "error",
     signal: AbortSignal.timeout(15000),
   });

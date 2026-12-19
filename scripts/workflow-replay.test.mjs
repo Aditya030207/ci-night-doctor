@@ -1,19 +1,20 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { renderMorningReport } from "../src/morning-report.mjs";
-import { runLocalCase } from "../src/workflow.mjs";
+import { restoreShift } from "../src/shift-handoff.mjs";
+import { runLocalCase, runScheduledReview } from "../src/workflow.mjs";
 
 const observation = "Shipping check expected a free quote at 5000 cents and received a fee.";
 const attempts = "calls.log";
 const caseId = "shipping-test";
 
-function fixtureProvider(dir) {
+function fixtureProvider(dir, { handoverTimeouts = 0 } = {}) {
   return {
     id: "proof-scripted",
     supports: ["text"],
@@ -21,6 +22,10 @@ function fixtureProvider(dir) {
       const text = request.messages.map((message) => message.content).join(" ");
       const role = text.includes("next action") && text.includes("Original observation:") ? "handover" : "triage";
       appendFileSync(join(dir, attempts), role + "\n");
+      if (role === "handover" && handoverTimeouts > 0) {
+        handoverTimeouts--;
+        throw new Error("The model call ran for 90000 ms (totalTimeoutMs).");
+      }
       return {
         content: role === "triage" ? "The free shipping threshold assertion failed." : "Reproduce the threshold mismatch.",
       };
@@ -77,6 +82,54 @@ if (process.argv[2] === "--interrupt") {
     await assert.rejects(runLocalCase({ ...options, caseId }), /owner-controlled directory/);
   });
 
+  test("restores only a completed runner segment and rejects a stale or mismatched handoff", async (t) => {
+    const stateRoot = mkdtempSync(join(tmpdir(), "night-doctor-segment-test-"));
+    t.after(() => rmSync(stateRoot, { recursive: true, force: true }));
+    const now = Date.now();
+    const events = [
+      { event: "shift_started", smoke: true },
+      { event: "initial_case_finished", repair: { status: "verified", sourceSha256: "candidate-digest" } },
+      { event: "evidence_checked", check: 1, review: { status: "ready_for_review" } },
+      { event: "agents_finished_review", check: 1 },
+      { event: "shift_segment_finished", checks: 1, continuous: true, activeMs: 60_000 },
+    ].map((event, index) => ({ at: new Date(now - (4 - index) * 15_000).toISOString(), ...event }));
+    const persist = () => writeFileSync(join(stateRoot, "events.jsonl"), events.map((event) => JSON.stringify(event)).join("\n"));
+    persist();
+    const restored = await restoreShift(stateRoot, "candidate-digest", true);
+    assert.equal(restored.checks, 1);
+    assert.equal(restored.activeMs, 60_000);
+    await assert.rejects(restoreShift(stateRoot, "wrong-digest", true), /mismatched evidence/);
+    events.at(-1).at = new Date(now - 16 * 60_000).toISOString();
+    persist();
+    await assert.rejects(restoreShift(stateRoot, "candidate-digest", true), /exceeded 15 minutes/);
+    events.at(-1).at = new Date(now).toISOString();
+    events[3].check = 2;
+    persist();
+    await assert.rejects(restoreShift(stateRoot, "candidate-digest", true), /incomplete or mismatched/);
+  });
+
+  for (const handoverTimeouts of [1, 2]) {
+    test(`resumes the scheduled review after ${handoverTimeouts} model timeout attempts`, async (t) => {
+      const stateRoot = mkdtempSync(join(tmpdir(), "night-doctor-review-retry-"));
+      t.after(() => rmSync(stateRoot, { recursive: true, force: true }));
+      let retries = 0;
+      const review = runScheduledReview({
+        observation,
+        caseId,
+        stateRoot,
+        provider: fixtureProvider(stateRoot, { handoverTimeouts }),
+        onRetry: () => { retries++; },
+      });
+      if (handoverTimeouts === 1) {
+        assert.equal((await review).status, "succeeded");
+      } else {
+        await assert.rejects(review, /totalTimeoutMs/);
+      }
+      assert.equal(retries, 1);
+      assert.equal(readFileSync(join(stateRoot, attempts), "utf8"), "triage\nhandover\nhandover\n");
+    });
+  }
+
   test("runs repair between the agents and reuses its verified receipt", async (t) => {
     const stateRoot = mkdtempSync(join(tmpdir(), "night-doctor-repair-proof-"));
     t.after(() => rmSync(stateRoot, { recursive: true, force: true }));
@@ -101,16 +154,32 @@ if (process.argv[2] === "--interrupt") {
 
   test("the morning report only asks for draft review after repair and checks pass", () => {
     const run = { startedAt: "2026-12-18T00:00:00Z", endedAt: "2026-12-18T00:10:00Z", checks: 1 };
-    const review = { status: "ready_for_review" };
-    assert.match(renderMorningReport({ ...run, review }), /Inspect the hold/);
+    const review = { status: "ready_for_review", shipping: true, sonar: true, sourceMatches: true, mainGate: "OK" };
+    assert.match(renderMorningReport({ ...run, review }), /Inspect the local repair results/);
 
     const repair = {
       status: "verified",
       evidence: { candidatePassed: 5, failingFailed: 1, subtotalCents: 5000, expectedFeeCents: 0, observedFeeCents: 499 },
     };
     const report = renderMorningReport({ ...run, repair, review });
-    assert.match(report, /499 cents/);
+    assert.match(report, /^# Good morning from CI Night Doctor/);
+    assert.match(report, /\$50\.00.*\$4\.99.*\$0\.00/);
     assert.match(report, /Review the draft/);
     assert.ok(report.endsWith("\n"));
+
+    const oldReason = "The candidate source or a required check did not match the reviewed revision.";
+    const pilot = renderMorningReport({
+      ...run,
+      repair,
+      smoke: true,
+      review: { ...review, status: "held", mainGate: "ERROR", reason: oldReason },
+      notes: [oldReason],
+    });
+    assert.match(pilot, /\*\*Pilot run\*\*/);
+    assert.match(pilot, /GitHub Actions passed on the draft revision/);
+    assert.match(pilot, /SonarQube passed on the draft revision/);
+    assert.match(pilot, /SonarQube gate on `main` failed/);
+    assert.match(pilot, /\*\*Needs you\*\* Open SonarQube/);
+    assert.ok(!pilot.includes(oldReason));
   });
 }
