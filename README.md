@@ -57,4 +57,6 @@ The first public `main` run passed the shipping suite, the independent verifier 
 
 The Sample CI workflow runs with read-only repository permissions, pins its Actions releases, and disables persisted checkout credentials. The repair experiment keeps the verification files outside the candidate workspace and checks the original assertions. Raw tool sessions and logs stay local. The initial shipping implementation was written with Tirion's local model; Codex corrected its Node import during review.
 
+Dependabot proposes npm and GitHub Actions patch and minor updates in regular pull requests. The dependency review check fails if a PR introduces a known vulnerability rated moderate or higher. A maintainer reviews updates alongside the project tests and SonarQube checks.
+
 The automated review uses the existing demo draft. General intake and automated draft creation are later milestones.
