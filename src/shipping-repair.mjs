@@ -11,6 +11,7 @@ const testPath = "sample/test/quote.test.mjs";
 const correctComparison = "subtotalCents >= 5000";
 const boundaryTest = "standard domestic shipping is free at exactly 5000 cents";
 const localEnv = { PATH: process.env.PATH, TMPDIR: tmpdir() };
+const tirionTimeoutMs = process.env.GITHUB_ACTIONS === "true" ? 8 * 60_000 : 3 * 60_000;
 
 export const shippingObservation = "Controlled shipping fixture: a one-item domestic standard order at 5000 cents returned a 499-cent fee instead of a free quote. The four other shipping tests passed. Monetary values are integer cents.";
 
@@ -51,7 +52,7 @@ async function runTirion(command, workspace, home, followUp = false) {
         OLLAMA_HOST: "http://127.0.0.1:11434",
         OLLAMA_NUM_CTX: "32768",
       },
-      timeout: 180000,
+      timeout: tirionTimeoutMs,
       maxBuffer: 256 * 1024,
     }));
   } catch (error) {

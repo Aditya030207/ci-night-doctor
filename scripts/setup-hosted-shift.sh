@@ -26,7 +26,7 @@ export PATH="$root/bin:$PATH"
 tirion doctor --linux-sandbox
 
 export OLLAMA_HOST=127.0.0.1:11434 OLLAMA_MODELS="$root/models"
-export OLLAMA_CONTEXT_LENGTH=32768 OLLAMA_NO_CLOUD=1 OLLAMA_KEEP_ALIVE=20s
+export OLLAMA_CONTEXT_LENGTH=32768 OLLAMA_NO_CLOUD=1 OLLAMA_KEEP_ALIVE=2m
 nohup ollama serve > "$root/ollama.log" 2>&1 < /dev/null &
 server=$!
 for attempt in $(seq 1 30); do
