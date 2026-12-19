@@ -1,17 +1,27 @@
-name: 4:30 AM IST Night Shift status
+name: Night Shift reports
+run-name: ${{ github.event_name == 'workflow_run' && 'Final Night Shift report' || '4:30 AM IST Night Shift status' }}
 
 on:
   schedule:
     # Start ahead of the requested time to allow for GitHub's queue.
     - cron: '43 22 19 12 *'
   workflow_dispatch:
+  workflow_run:
+    workflows: [Hosted night shift verification]
+    types: [completed]
+    branches: [main]
 
 permissions:
   actions: read
 
 jobs:
   report:
-    if: github.repository == 'Aditya030207/ci-night-doctor'
+    if: >-
+      github.repository == 'Aditya030207/ci-night-doctor' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.event == 'workflow_dispatch' &&
+        github.event.workflow_run.display_title == 'Hosted night shift (full)'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -32,10 +42,16 @@ jobs:
             fi
           fi
 
-          recent=$(date -u -d '12 hours ago' +%FT%TZ)
-          run=$(gh run list --workflow hosted-shift.yml --branch main --event workflow_dispatch \
-            --created ">=$recent" --limit 20 --json displayTitle,databaseId,status,conclusion,url \
-            --jq '[.[] | select(.displayTitle == "Hosted night shift (full)")][0] // empty')
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            heading="Final Night Shift report"
+            source_run=$(jq -er '.workflow_run.id' "$GITHUB_EVENT_PATH")
+            run=$(gh run view "$source_run" --json databaseId,status,conclusion,url)
+          else
+            recent=$(date -u -d '12 hours ago' +%FT%TZ)
+            run=$(gh run list --workflow hosted-shift.yml --branch main --event workflow_dispatch \
+              --created ">=$recent" --limit 20 --json displayTitle,databaseId,status,conclusion,url \
+              --jq '[.[] | select(.displayTitle == "Hosted night shift (full)")][0] // empty')
+          fi
 
           {
             printf '# Good morning\n\n%s · %s\n\n' "$heading" "$(TZ=Asia/Kolkata date '+%d %b %Y, %I:%M %p IST')"
@@ -53,6 +69,8 @@ jobs:
               gh run download "$run_id" --name shift-evidence --dir "$evidence"
               printf '\n'
               cat "$evidence/morning-report.md"
+            elif [[ $(jq -r '.status' <<< "$run") == completed ]]; then
+              printf '\nThe shift ended without a passing result. Review the source run for the job outcome and any saved evidence.\n'
             else
               printf '\nOpen the live run for its final status and any evidence produced.\n'
             fi
