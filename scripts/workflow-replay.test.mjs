@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { renderMorningReport } from "../src/morning-report.mjs";
+import { restoreShift } from "../src/shift-handoff.mjs";
 import { runLocalCase, runScheduledReview } from "../src/workflow.mjs";
 
 const observation = "Shipping check expected a free quote at 5000 cents and received a fee.";
@@ -79,6 +80,32 @@ if (process.argv[2] === "--interrupt") {
     await assert.rejects(runLocalCase({ ...options, caseId: "invalid case" }), /Expected a case name/);
     symlinkSync(stateRoot, join(stateRoot, caseId), "dir");
     await assert.rejects(runLocalCase({ ...options, caseId }), /owner-controlled directory/);
+  });
+
+  test("restores only a completed runner segment and rejects a stale or mismatched handoff", async (t) => {
+    const stateRoot = mkdtempSync(join(tmpdir(), "night-doctor-segment-test-"));
+    t.after(() => rmSync(stateRoot, { recursive: true, force: true }));
+    const now = Date.now();
+    const events = [
+      { event: "shift_started", smoke: true },
+      { event: "initial_case_finished", repair: { status: "verified", sourceSha256: "candidate-digest" } },
+      { event: "evidence_checked", check: 1, review: { status: "ready_for_review" } },
+      { event: "agents_finished_review", check: 1 },
+      { event: "shift_segment_finished", checks: 1, continuous: true, activeMs: 60_000 },
+    ].map((event, index) => ({ at: new Date(now - (4 - index) * 15_000).toISOString(), ...event }));
+    const persist = () => writeFileSync(join(stateRoot, "events.jsonl"), events.map((event) => JSON.stringify(event)).join("\n"));
+    persist();
+    const restored = await restoreShift(stateRoot, "candidate-digest", true);
+    assert.equal(restored.checks, 1);
+    assert.equal(restored.activeMs, 60_000);
+    await assert.rejects(restoreShift(stateRoot, "wrong-digest", true), /mismatched evidence/);
+    events.at(-1).at = new Date(now - 16 * 60_000).toISOString();
+    persist();
+    await assert.rejects(restoreShift(stateRoot, "candidate-digest", true), /exceeded 15 minutes/);
+    events.at(-1).at = new Date(now).toISOString();
+    events[3].check = 2;
+    persist();
+    await assert.rejects(restoreShift(stateRoot, "candidate-digest", true), /incomplete or mismatched/);
   });
 
   for (const handoverTimeouts of [1, 2]) {
