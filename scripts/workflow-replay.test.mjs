@@ -182,4 +182,46 @@ if (process.argv[2] === "--interrupt") {
     assert.match(pilot, /\*\*Needs you\*\* Open SonarQube/);
     assert.ok(!pilot.includes(oldReason));
   });
+
+  test("the morning report leads with the repair and links only verified check evidence", () => {
+    const repository = "https://github.com/Aditya030207/ci-night-doctor";
+    const revision = "a".repeat(40);
+    const commit = `${repository}/commit/${revision}`;
+    const shippingCheckUrl = `${repository}/actions/runs/10/job/20`;
+    const sonarCheckUrl = `${repository}/runs/30`;
+    const run = {
+      startedAt: "2026-12-19T17:00:00Z",
+      endedAt: "2026-12-19T23:11:00Z",
+      checks: 26,
+      completedReviews: 25,
+      repair: {
+        status: "verified",
+        evidence: { candidatePassed: 5, failingFailed: 1, subtotalCents: 5000, expectedFeeCents: 0, observedFeeCents: 499 },
+      },
+    };
+    const review = {
+      status: "ready_for_review", revision, shipping: true, sonar: true,
+      sourceMatches: true, mainGate: "OK", shippingCheckUrl, sonarCheckUrl,
+    };
+    const report = renderMorningReport({ ...run, review });
+    assert.match(report, /## One shipping regression repaired[\s\S]*Ready for human review[\s\S]*## Overnight activity/);
+    assert.ok(report.includes(`(${commit})`));
+    assert.ok(report.includes(`(${shippingCheckUrl})`));
+    assert.ok(report.includes(`(${sonarCheckUrl})`));
+    assert.match(report, /Scheduled reviews.*26/);
+    assert.match(report, /(?:Omega reviews.*25|25.*Omega reviews)/);
+
+    const legacy = renderMorningReport({ ...run, review: { ...review, sonarCheckUrl: undefined, shippingCheckUrl: undefined } });
+    assert.ok(legacy.includes(`(${commit}/checks)`));
+
+    const unsafe = renderMorningReport({ ...run, review: { ...review, sonarCheckUrl: "https://example.com/runs/30" } });
+    assert.ok(!unsafe.includes("https://example.com"));
+    assert.ok(unsafe.includes(`(${commit}/checks)`));
+
+    const held = renderMorningReport({
+      ...run, review: { ...review, status: "held", sourceMatches: false },
+    });
+    for (const link of [commit, shippingCheckUrl, sonarCheckUrl]) assert.ok(!held.includes(link));
+    assert.match(held, /On hold/);
+  });
 }

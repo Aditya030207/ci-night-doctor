@@ -109,7 +109,7 @@ async function runShift() {
   if (initial?.repair?.status !== "verified" && review?.status === "ready_for_review") {
     review = { ...review, status: "held", reason: "This run did not verify its local repair." };
   }
-  const report = renderMorningReport({ startedAt, endedAt, checks, repair: initial?.repair, review, notes, smoke });
+  const report = renderMorningReport({ startedAt, endedAt, checks, completedReviews, repair: initial?.repair, review, notes, smoke });
   await writeFile(join(stateRoot, "morning-report.md"), report, { flag: "wx", mode: 0o600 });
   emit({ event: "shift_finished", smoke, elapsedMs: priorActiveMs + activeMs, checks, completedReviews, continuous });
   if (!continuous || completedReviews !== checks || initial?.repair?.status !== "verified" || review?.status !== "ready_for_review") {

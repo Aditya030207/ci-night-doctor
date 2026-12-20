@@ -47,6 +47,8 @@ Tirion generated the initial shipping implementation, the repair candidate and t
 
 ## Demo evidence
 
+[Morning Report from the completed hosted shift](docs/morning-report.md)
+
 The first public `main` run passed the shipping suite, the independent verifier and Omega's process recovery check. A separate demo branch introduced an off-by-one threshold: GitHub Actions observed a fee of 499 cents at the free-shipping minimum while the other four shipping tests passed. Omega processed a summary of the failure locally. Tirion applied the one-line repair after an operator follow-up, and the operator verified the candidate and opened a draft against the demo branch.
 
 - [Passing baseline on GitHub Actions](https://github.com/Aditya030207/ci-night-doctor/actions/runs/50268099060)

@@ -49,10 +49,12 @@ export async function reviewShippingDraft(expectedDigest) {
     if (currentMain.object?.sha !== main.object.sha || currentAnalysis.analyses?.[0]?.key !== latest.key) {
       return { status: "held", reason: "The main revision or analysis changed during the evidence check.", draftUrl, projectUrl };
     }
-    const succeeded = (name, app) => checks.check_runs.some((check) => check.name === name &&
+    const passingCheck = (name, app) => checks.check_runs.find((check) => check.name === name &&
       check.app?.slug === app && check.head_sha === reviewRevision && check.conclusion === "success");
-    const shipping = succeeded("verify-shipping", "github-actions");
-    const sonar = succeeded("SonarCloud Code Analysis", "sonarqubecloud");
+    const shippingCheck = passingCheck("verify-shipping", "github-actions");
+    const sonarCheck = passingCheck("SonarCloud Code Analysis", "sonarqubecloud");
+    const shipping = Boolean(shippingCheck);
+    const sonar = Boolean(sonarCheck);
     const sourceMatches = source.encoding === "base64" && source.size <= 20000 &&
       createHash("sha256").update(Buffer.from(source.content, "base64")).digest("hex") === expectedDigest;
     const reportedGate = gate.projectStatus?.status;
@@ -69,6 +71,8 @@ export async function reviewShippingDraft(expectedDigest) {
       revision: reviewRevision,
       shipping,
       sonar,
+      shippingCheckUrl: shippingCheck?.html_url,
+      sonarCheckUrl: sonarCheck?.html_url,
       sourceMatches,
       mainGate,
       draftUrl,

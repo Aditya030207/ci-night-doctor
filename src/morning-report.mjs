@@ -5,8 +5,17 @@ const time = new Intl.DateTimeFormat("en-IN", {
 });
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const repository = "https://github.com/Aditya030207/ci-night-doctor";
 
-export function renderMorningReport({ startedAt, endedAt, checks, repair, review, notes = [], smoke = false }) {
+function checkUrl(url) {
+  const prefix = `${repository}/`;
+  if (typeof url === "string" && url.startsWith(prefix) &&
+      /^(runs\/\d+|actions\/runs\/\d+\/job\/\d+)$/.test(url.slice(prefix.length))) {
+    return url;
+  }
+}
+
+export function renderMorningReport({ startedAt, endedAt, checks, completedReviews, repair, review, notes = [], smoke = false }) {
   const startDateTime = time.format(new Date(startedAt));
   const endDateTime = time.format(new Date(endedAt));
   const evidence = repair?.status === "verified" ? repair.evidence : undefined;
@@ -16,11 +25,7 @@ export function renderMorningReport({ startedAt, endedAt, checks, repair, review
     "",
     `Here's what your CI crew found during the ${smoke ? "short pilot" : "shift"}.`,
     "",
-    `- **${smoke ? "Pilot run" : "Shift"}** ${startDateTime} to ${endDateTime} IST`,
-    `- **Scheduled reviews** ${checks}`,
-    `- **Draft** ${ready ? "Ready for human review" : "On hold"}`,
-    "",
-    "## What changed",
+    evidence ? "## One shipping regression repaired" : "## Shipping regression on hold",
     "",
   ];
 
@@ -35,6 +40,7 @@ export function renderMorningReport({ startedAt, endedAt, checks, repair, review
   } else {
     output.push(`- Repair on hold. ${repair?.reason ?? "The shift has no verified local candidate."}`);
   }
+  output.push(`- **Draft** ${ready ? "Ready for human review" : "On hold"}`);
 
   output.push("", "## What the latest review found", "");
   for (const [service, passed] of [["GitHub Actions", review?.shipping], ["SonarQube", review?.sonar]]) {
@@ -62,14 +68,30 @@ export function renderMorningReport({ startedAt, endedAt, checks, repair, review
   }
   output.push("", `**Needs you** ${next}`);
 
-  const otherNotes = [...new Set(notes)].filter((note) => note !== review?.reason);
-  if (otherNotes.length > 0) {
-    output.push("", "## Earlier events", "");
-    for (const note of otherNotes) output.push(`- ${note}`);
+  const links = [];
+  if (evidence && review?.sourceMatches === true && /^[0-9a-f]{40}$/.test(review.revision)) {
+    const commit = `${repository}/commit/${review.revision}`;
+    const shippingCheck = review.shipping === true && checkUrl(review.shippingCheckUrl);
+    const sonarCheck = review.sonar === true && checkUrl(review.sonarCheckUrl);
+    links.push(`- [Repair commit \`${review.revision.slice(0, 7)}\`](${commit})`);
+    if (shippingCheck) links.push(`- [GitHub Actions check](${shippingCheck})`);
+    if (sonarCheck) links.push(`- [SonarQube check](${sonarCheck})`);
+    if (!shippingCheck || !sonarCheck) links.push(`- [Checks for this commit](${commit}/checks)`);
   }
+  if (review?.draftUrl) links.push(`- [Repair draft](${review.draftUrl})`);
+  if (review?.projectUrl) links.push(`- [SonarQube Cloud project](${review.projectUrl})`);
+  if (links.length) output.push("", "## Repair evidence", "", ...links);
 
-  if (review?.draftUrl || review?.projectUrl) output.push("");
-  if (review?.draftUrl) output.push(`- [Repair draft](${review.draftUrl})`);
-  if (review?.projectUrl) output.push(`- [SonarQube Cloud project](${review.projectUrl})`);
+  output.push(
+    "", "## Overnight activity", "",
+    `- **${smoke ? "Pilot run" : "Shift"}** ${startDateTime} to ${endDateTime} IST`,
+    `- **Scheduled reviews** ${checks}`,
+  );
+  if (Number.isSafeInteger(completedReviews) && completedReviews >= 0) {
+    output.push(`- **Omega reviews completed** ${completedReviews}`);
+  }
+  for (const note of new Set(notes)) {
+    if (note !== review?.reason) output.push(`- ${note}`);
+  }
   return output.join("\n") + "\n";
 }
