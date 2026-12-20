@@ -3,6 +3,12 @@ node_modules/
 .env.*
 !.env.example
 runs/
+!/runs/
+/runs/*
+!/runs/submission/
+/runs/submission/*
+!/runs/submission/hosted-shift.jsonl
+!/runs/submission/restart.jsonl
 coverage/
 .omega/
 .scannerwork/

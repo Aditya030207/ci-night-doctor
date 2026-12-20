@@ -2,6 +2,8 @@
 
 CI Night Doctor is a Night Shift project for reproducible functional CI regressions. The first milestone uses a small shipping quote calculator with a known failure at the free shipping threshold.
 
+[Judge quickstart and evidence](docs/judges.md) · [Morning Report](docs/morning-report.md)
+
 ## Local checks
 
 Use Node.js 22.18 or newer. Install the pinned dependencies with `npm ci --ignore-scripts`.
