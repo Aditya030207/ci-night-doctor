@@ -98,8 +98,11 @@ export async function createCandidateWorkspace(policy, temporaryRoot) {
   const { stdout: tree } = await git(policy.repoRoot, [
     "ls-tree", "-z", "--full-tree", policy.revision, "--", policy.sourcePath,
   ]);
-  const match = /^(100644|100755) blob ([0-9a-f]{40}(?:[0-9a-f]{24})?)\t([^\x00]+)\x00$/.exec(tree);
-  if (!match || match[3] !== policy.sourcePath) throw new Error("Source file is not tracked at the approved revision.");
+  const records = tree.split("\0");
+  const match = /^(100644|100755) blob ([0-9a-f]{40}(?:[0-9a-f]{24})?)\t(.+)$/.exec(records[0]);
+  if (records.length !== 2 || records[1] !== "" || !match || match[3] !== policy.sourcePath) {
+    throw new Error("Source file is not tracked at the approved revision.");
+  }
   const { stdout: blob } = await git(policy.repoRoot, ["cat-file", "blob", match[2]], { encoding: "buffer" });
   if (!blob.equals(Buffer.from(original))) throw new Error("Source does not match the approved revision.");
 
