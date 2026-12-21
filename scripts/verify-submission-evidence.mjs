@@ -48,7 +48,12 @@ function reviewNumbers(slice, eventName) {
 const expected = reviewNumbers(events, "evidence_checked");
 assert(expected.length > 0 && expected.length === end.checks && expected.length === end.completedReviews &&
   expected.every((number, index) => number === index + 1), "The scheduled review numbers are incomplete.");
-assert.deepEqual(reviewNumbers(events, "agents_finished_review"), expected, "Omega did not complete each review exactly once.");
+const reviewSteps = events.filter(({ event }) => event === "evidence_checked" || event === "agents_finished_review");
+assert.deepEqual(
+  reviewSteps.map(({ event, check }) => [event, check]),
+  expected.flatMap((check) => [["evidence_checked", check], ["agents_finished_review", check]]),
+  "Each evidence check must precede its completed review exactly once.",
+);
 const beforeTransfer = reviewNumbers(events.slice(0, savedIndex), "agents_finished_review").length;
 assert(beforeTransfer === checkpoint.checks && beforeTransfer === checkpoint.completedReviews &&
   beforeTransfer === events[resumedIndex].checks, "The resumed runner did not start at the saved review.");
@@ -57,6 +62,8 @@ const finalReview = events.findLast(({ event }) => event === "evidence_checked")
 assert(finalReview?.status === "ready_for_review" && finalReview.shipping === true &&
   finalReview.sonar === true && finalReview.sourceMatches === true && finalReview.mainGate === "OK" &&
   /^[0-9a-f]{40}$/.test(finalReview.revision), "The final review is missing passing checks for the recorded revision.");
+assert.equal(finalReview.revision, repairs[0].review?.revision,
+  "The final checks must match the originally reviewed repair revision.");
 
 const { events: recovery } = await readEvents("restart");
 const stop = recovery.at(-2);
