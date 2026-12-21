@@ -5,6 +5,9 @@ const project = "Aditya030207_ci-night-doctor";
 const githubApi = `https://api.github.com/repos/${repo}`;
 const sonarApi = "https://sonarcloud.io/api";
 const reviewRevision = "7d8a1c58ebf594c5aa001e0d30b4950bda35a234";
+// The single parent of the approved repair commit is the tested broken revision.
+const reviewBaseRevision = "00936b8b792c8d8e48d35b64a6f5974c6c734fd3";
+const draftApiUrl = `${githubApi}/pulls/1`;
 const mainRefUrl = `${githubApi}/git/ref/heads/main`;
 const mainAnalysisUrl = `${sonarApi}/project_analyses/search?project=${project}&branch=main&ps=1`;
 const draftUrl = `https://github.com/${repo}/pull/1`;
@@ -24,17 +27,27 @@ async function readJson(url) {
   return response.json();
 }
 
+function draftHoldReason(draft) {
+  if (draft.state !== "open" || !draft.draft || draft.head?.repo?.full_name !== repo ||
+      draft.head.sha !== reviewRevision) {
+    return "The demo draft has changed or was closed after the candidate was approved.";
+  }
+  if (draft.base?.ref !== "nightshift-case/free-shipping-threshold" ||
+      draft.base.repo?.full_name !== repo || draft.base.sha !== reviewBaseRevision) {
+    return "The demo draft base revision changed after the candidate was approved.";
+  }
+  return null;
+}
+
 export async function reviewShippingDraft(expectedDigest) {
   try {
     const [draft, main, analysis] = await Promise.all([
-      readJson(`${githubApi}/pulls/1`),
+      readJson(draftApiUrl),
       readJson(mainRefUrl),
       readJson(mainAnalysisUrl),
     ]);
-    if (draft.state !== "open" || !draft.draft || draft.base?.ref !== "nightshift-case/free-shipping-threshold" ||
-      draft.head?.repo?.full_name !== repo || draft.head.sha !== reviewRevision) {
-      return { status: "held", reason: "The demo draft has changed or was closed after the candidate was approved.", draftUrl };
-    }
+    const initialHold = draftHoldReason(draft);
+    if (initialHold) return { status: "held", reason: initialHold, draftUrl };
     const latest = analysis.analyses?.[0];
     if (!latest?.key || latest.revision !== main.object?.sha) {
       return { status: "held", reason: "SonarQube has not analyzed the current main revision.", draftUrl, projectUrl };
@@ -45,7 +58,11 @@ export async function reviewShippingDraft(expectedDigest) {
       readJson(`${githubApi}/contents/sample/src/quote.mjs?ref=${reviewRevision}`),
       readJson(`${sonarApi}/qualitygates/project_status?projectKey=${project}&branch=main`),
     ]);
-    const [currentMain, currentAnalysis] = await Promise.all([readJson(mainRefUrl), readJson(mainAnalysisUrl)]);
+    const [currentDraft, currentMain, currentAnalysis] = await Promise.all([
+      readJson(draftApiUrl), readJson(mainRefUrl), readJson(mainAnalysisUrl),
+    ]);
+    const currentHold = draftHoldReason(currentDraft);
+    if (currentHold) return { status: "held", reason: currentHold, draftUrl };
     if (currentMain.object?.sha !== main.object.sha || currentAnalysis.analyses?.[0]?.key !== latest.key) {
       return { status: "held", reason: "The main revision or analysis changed during the evidence check.", draftUrl, projectUrl };
     }

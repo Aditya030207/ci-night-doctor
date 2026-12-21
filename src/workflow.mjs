@@ -86,6 +86,11 @@ export function recordProgress(stateDir, event) {
   });
 }
 
+async function reviewFromCheckpoint(checkpoint, refresh) {
+  const { repair, review } = checkpoint?.state.nodes ?? {};
+  return refresh && repair?.content?.status === "verified" ? refresh() : review?.content;
+}
+
 export async function runLocalCase({
   observation,
   caseId,
@@ -168,7 +173,7 @@ export async function runLocalCase({
       reused: true,
       output: saved.checkpoint.state.nodes.result,
       repair: saved.checkpoint.state.nodes.repair?.content,
-      review: saved.checkpoint.state.nodes.review?.content,
+      review: await reviewFromCheckpoint(saved.checkpoint, reviewShipping),
     };
   }
 
@@ -213,7 +218,7 @@ export async function runLocalCase({
   return {
     ...result,
     repair: lastCheckpoint?.state.nodes.repair?.content,
-    review: lastCheckpoint?.state.nodes.review?.content,
+    review: await reviewFromCheckpoint(lastCheckpoint, saved ? reviewShipping : undefined),
   };
 }
 

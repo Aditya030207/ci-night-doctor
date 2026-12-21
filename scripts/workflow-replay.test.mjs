@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,12 +8,48 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { renderMorningReport } from "../src/morning-report.mjs";
+import { reviewShippingDraft } from "../src/review-evidence.mjs";
 import { restoreShift } from "../src/shift-handoff.mjs";
 import { runLocalCase, runScheduledReview } from "../src/workflow.mjs";
 
 const observation = "Shipping check expected a free quote at 5000 cents and received a fee.";
 const attempts = "calls.log";
 const caseId = "shipping-test";
+
+function mockDraftEvidence(t, { baseRevisions, states = ["open"] }) {
+  const repo = "Aditya030207/ci-night-doctor";
+  const revision = "7d8a1c58ebf594c5aa001e0d30b4950bda35a234";
+  const main = "a".repeat(40);
+  const source = Buffer.from("verified shipping source");
+  let reads = 0;
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const { pathname } = new URL(url);
+    const responses = {
+      [`/repos/${repo}/git/ref/heads/main`]: { object: { sha: main } },
+      [`/repos/${repo}/commits/${revision}/check-runs`]: { check_runs: [
+        { name: "verify-shipping", app: { slug: "github-actions" }, head_sha: revision, conclusion: "success" },
+        { name: "SonarCloud Code Analysis", app: { slug: "sonarqubecloud" }, head_sha: revision, conclusion: "success" },
+      ] },
+      [`/repos/${repo}/contents/sample/src/quote.mjs`]: {
+        encoding: "base64", size: source.length, content: source.toString("base64"),
+      },
+      "/api/project_analyses/search": { analyses: [{ key: "main-analysis", revision: main }] },
+      "/api/qualitygates/project_status": { projectStatus: { status: "OK" } },
+    };
+    if (pathname === `/repos/${repo}/pulls/1`) {
+      const sha = baseRevisions[Math.min(reads, baseRevisions.length - 1)];
+      const state = states[Math.min(reads, states.length - 1)];
+      reads++;
+      return Response.json({
+        state, draft: true,
+        base: { ref: "nightshift-case/free-shipping-threshold", repo: { full_name: repo }, sha },
+        head: { repo: { full_name: repo }, sha: revision },
+      });
+    }
+    return Response.json(responses[pathname]);
+  });
+  return createHash("sha256").update(source).digest("hex");
+}
 
 function fixtureProvider(dir, { handoverTimeouts = 0 } = {}) {
   return {
@@ -47,6 +84,35 @@ if (process.argv[2] === "--interrupt") {
     },
   });
 } else {
+  const approvedBase = "00936b8b792c8d8e48d35b64a6f5974c6c734fd3";
+  const changedBase = "b".repeat(40);
+
+  test("accepts passing draft evidence for the approved repair and base", async (t) => {
+    const digest = mockDraftEvidence(t, { baseRevisions: [approvedBase] });
+    assert.equal((await reviewShippingDraft(digest)).status, "ready_for_review");
+  });
+
+  test("holds the previously passing repair after the demo branch advances", async (t) => {
+    const digest = mockDraftEvidence(t, { baseRevisions: [changedBase] });
+    const review = await reviewShippingDraft(digest);
+    assert.equal(review.status, "held");
+    assert.match(review.reason, /base revision changed/);
+  });
+
+  test("holds the draft when its base advances while checks are collected", async (t) => {
+    const digest = mockDraftEvidence(t, { baseRevisions: [approvedBase, changedBase] });
+    const review = await reviewShippingDraft(digest);
+    assert.equal(review.status, "held");
+    assert.match(review.reason, /base revision changed/);
+  });
+
+  test("holds the draft when it closes while checks are collected", async (t) => {
+    const digest = mockDraftEvidence(t, { baseRevisions: [approvedBase], states: ["open", "closed"] });
+    const review = await reviewShippingDraft(digest);
+    assert.equal(review.status, "held");
+    assert.match(review.reason, /closed/);
+  });
+
   test("restarts after a real interruption and never repeats completed triage", { timeout: 15000 }, async (t) => {
     const stateDir = mkdtempSync(join(tmpdir(), "night-doctor-checkpoint-"));
     t.after(() => rmSync(stateDir, { recursive: true, force: true }));
@@ -150,6 +216,26 @@ if (process.argv[2] === "--interrupt") {
     assert.equal(readFileSync(join(stateRoot, attempts), "utf8"), "triage\nrepair\nhandover\n");
     await assert.rejects(runLocalCase({ ...options, repairShipping: { ...repairShipping, key: "different-fixture" } }),
       /different observation, model, workflow or source fixture/);
+  });
+
+  test("refreshes the draft review when loading a saved repair", async (t) => {
+    const stateRoot = mkdtempSync(join(tmpdir(), "night-doctor-review-refresh-"));
+    t.after(() => rmSync(stateRoot, { recursive: true, force: true }));
+    let repairs = 0;
+    let reviews = 0;
+    const options = {
+      observation, caseId, stateRoot, provider: fixtureProvider(stateRoot),
+      repairShipping: { key: "approved-repair", run: () => { repairs++; return { status: "verified" }; } },
+      reviewShipping: () => ({ status: reviews++ === 0 ? "ready_for_review" : "held" }),
+    };
+    const first = await runLocalCase(options);
+    const reused = await runLocalCase(options);
+    assert.equal(first.review.status, "ready_for_review");
+    assert.equal(reused.review.status, "held");
+    assert.equal(reused.reused, true);
+    assert.equal(repairs, 1);
+    assert.equal(reviews, 2);
+    assert.equal(readFileSync(join(stateRoot, attempts), "utf8"), "triage\nhandover\n");
   });
 
   test("the morning report only asks for draft review after repair and checks pass", () => {
