@@ -161,6 +161,11 @@ export async function readCandidate(policy, candidateRoot, original) {
   const candidate = await readSource(directory);
   if (candidate === original) throw new Error("Tirion did not change the approved source file.");
   const changedLines = await changedLineCount(original, candidate, dirname(candidateRoot));
-  if (changedLines > policy.maxChangedLines) throw new Error("Candidate exceeded the approved changed-line limit.");
+  if (changedLines > policy.maxChangedLines) {
+    const error = new Error("Candidate exceeded the approved changed-line limit.");
+    error.code = "CHANGE_LIMIT";
+    error.changedLines = changedLines;
+    throw error;
+  }
   return { candidate, changedLines };
 }

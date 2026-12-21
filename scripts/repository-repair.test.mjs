@@ -120,3 +120,71 @@ test("the confirmed assertion is supplied on the first attempt and after an unch
   }
   assert.match(feedbacks[1], /same protected assertion is still failing/);
 });
+
+test("discards an oversized edit in the approved file and retries from the original", async (t) => {
+  const f = await fixture(t);
+  const policy = await f.load();
+  let edits = 0;
+  const worker = await prepareRepositoryRepair(policy, {
+    async edit(config, workspace, _home, session, feedback) {
+      assert.equal(session, undefined);
+      assert.equal(await readFile(join(workspace, config.sourcePath), "utf8"), f.original);
+      if (edits++ === 0) return editor(f.original + "// excessive edit\n".repeat(20))(config, workspace);
+      assert.match(feedback, /above the approved limit of 10, and was discarded/);
+      return editor("export const fee = () => 0;\n")(config, workspace);
+    },
+  });
+  const result = await worker.run();
+  assert.equal(result.status, "verified", result.reason);
+  assert.deepEqual(result.attempts, [
+    { attempt: 1, receipt: "completed", result: "scope_rejected", changedLines: 20 },
+    { attempt: 2, receipt: "completed", result: "passed" },
+  ]);
+});
+
+test("the Tirion command enables scoped search and records a stopped turn before retrying", async (t) => {
+  const f = await fixture(t);
+  const policy = await f.load();
+  const binary = join(f.repoRoot, "..", "tirion-fixture.mjs");
+  await writeFile(binary, `#!/usr/bin/env node
+import assert from "node:assert/strict";
+import { existsSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const args = process.argv.slice(2);
+const flag = (name) => args[args.indexOf(name) + 1];
+assert.deepEqual(args.flatMap((arg, i) => arg === "--allow-tool" ? [args[i + 1]] : []), ["glob", "grep", "symbol_outline", "read_slice", "resolve_edit_failure", "apply_patch"]);
+assert.equal(flag("--deny-tool"), "shell");
+assert.equal(flag("--shell-sandbox"), "required");
+assert.equal(flag("--prompt-permission-mode"), "fail-on-ask");
+assert.equal(flag("--max-model-requests"), "16");
+assert.equal(process.env.TIRION_BUILD_BASE_MODEL, "qwen3.5:9b-q4_K_M");
+assert.ok(flag("--prompt").includes("The protected fee test expects a free quote."));
+assert.ok(!args.includes("--resume"));
+const marker = join(process.env.TIRION_HOME, "attempt");
+const second = existsSync(marker);
+if (second) writeFileSync("src/quote.js", "export const fee = () => 0;\\n");
+else writeFileSync(marker, "first");
+console.log(JSON.stringify({
+  provider: "ollama", configured_model: process.env.TIRION_BUILD_BASE_MODEL, effective_model: process.env.TIRION_BUILD_BASE_MODEL,
+  sandbox_degraded: false, approval_bypass: false, session_id: "sess_abc",
+  outcome: second ? { status: "completed" } : { status: "incomplete", reason: "recovery_exhausted" },
+  model_steps: second ? 3 : 8, tools: { denials: second ? 0 : 2 },
+}));
+`, { mode: 0o700 });
+  const previous = process.env.TIRION_BIN;
+  t.after(() => {
+    if (previous === undefined) delete process.env.TIRION_BIN;
+    else process.env.TIRION_BIN = previous;
+  });
+  process.env.TIRION_BIN = binary;
+  const worker = await prepareRepositoryRepair(policy, { model: "qwen3.5:9b-q4_K_M" });
+  assert.notEqual(worker.key, (await prepareRepositoryRepair(policy, { model: "qwen3.5:4b" })).key);
+  await assert.rejects(prepareRepositoryRepair(policy, { model: "unapproved-model" }), /supported local/);
+  const result = await worker.run();
+  assert.equal(result.status, "verified", result.reason);
+  assert.equal(result.model, "qwen3.5:9b-q4_K_M");
+  assert.deepEqual(result.attempts, [
+    { attempt: 1, receipt: "incomplete", stopReason: "recovery_exhausted", modelSteps: 8, deniedTools: 2, result: "unchanged" },
+    { attempt: 2, receipt: "completed", modelSteps: 3, deniedTools: 0, result: "passed" },
+  ]);
+});
