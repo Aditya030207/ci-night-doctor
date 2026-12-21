@@ -74,3 +74,24 @@ test("a failure without its expected evidence stops before the editor", async (t
   assert.equal(result.status, "held");
   assert.match(result.reason, /did not reproduce/);
 });
+
+test("a new failure resets the candidate and records both attempts", async (t) => {
+  const f = await fixture(t);
+  const policy = await f.load();
+  let edits = 0;
+  const worker = await prepareRepositoryRepair(policy, {
+    async edit(config, workspace, _home, session, feedback) {
+      assert.equal(session, undefined);
+      assert.equal(await readFile(join(workspace, config.sourcePath), "utf8"), f.original);
+      if (edits++ === 0) return editor('export const fee = () => { throw new Error("replacement failure"); };\n')(config, workspace);
+      assert.match(feedback, /different test failure and was discarded/);
+      return editor("export const fee = () => 0;\n")(config, workspace);
+    },
+  });
+  const result = await worker.run();
+  assert.equal(result.status, "verified", result.reason);
+  assert.deepEqual(result.attempts, [
+    { attempt: 1, receipt: "completed", result: "different_failure" },
+    { attempt: 2, receipt: "completed", result: "passed" },
+  ]);
+});
