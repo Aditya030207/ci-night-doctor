@@ -24,7 +24,7 @@ async function fixture(t) {
   const original = "export const fee = () => 99;\n";
   await writeFile(join(repoRoot, sourcePath), original);
   const protectedPath = "tests/quote.test.js";
-  const protectedTest = 'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { fee } from "../src/quote.js";\ntest("fee", () => assert.equal(fee(), 0));\n';
+  const protectedTest = 'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { fee } from "../src/quote.js";\nconsole.log("Unapproved fixture log text");\ntest("fee", () => assert.equal(fee(), 0));\n';
   await writeFile(join(repoRoot, protectedPath), protectedTest);
   const git = (...args) => execFileSync("git", args, { cwd: repoRoot, encoding: "utf8" });
   git("init", "--quiet", "--template=");
@@ -83,6 +83,8 @@ test("a new failure resets the candidate and records both attempts", async (t) =
     async edit(config, workspace, _home, session, feedback) {
       assert.equal(session, undefined);
       assert.equal(await readFile(join(workspace, config.sourcePath), "utf8"), f.original);
+      assert.ok(feedback.includes(JSON.stringify(config.failureNeedle)));
+      assert.doesNotMatch(feedback, /Unapproved fixture log text/);
       if (edits++ === 0) return editor('export const fee = () => { throw new Error("replacement failure"); };\n')(config, workspace);
       assert.match(feedback, /different test failure and was discarded/);
       return editor("export const fee = () => 0;\n")(config, workspace);
@@ -94,4 +96,27 @@ test("a new failure resets the candidate and records both attempts", async (t) =
     { attempt: 1, receipt: "completed", result: "different_failure" },
     { attempt: 2, receipt: "completed", result: "passed" },
   ]);
+});
+
+test("the confirmed assertion is supplied on the first attempt and after an unchanged failure", async (t) => {
+  const f = await fixture(t);
+  const policy = await f.load();
+  const feedbacks = [];
+  const worker = await prepareRepositoryRepair(policy, {
+    async edit(config, workspace, _home, _session, feedback) {
+      feedbacks.push(feedback);
+      const source = feedbacks.length === 1
+        ? f.original + "// attempt\n"
+        : "export const fee = () => 0;\n";
+      return editor(source)(config, workspace);
+    },
+  });
+  const result = await worker.run();
+  assert.equal(result.status, "verified", result.reason);
+  assert.equal(feedbacks.length, 2);
+  for (const feedback of feedbacks) {
+    assert.ok(feedback.includes(JSON.stringify(policy.failureNeedle)));
+    assert.doesNotMatch(feedback, /Unapproved fixture log text/);
+  }
+  assert.match(feedbacks[1], /same protected assertion is still failing/);
 });

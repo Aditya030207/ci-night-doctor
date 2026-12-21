@@ -134,12 +134,13 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion } 
           return hold("The pinned repository did not reproduce the approved failure.");
         }
 
+        const diagnostic = `The protected test reproduced this maintainer-approved output fragment (data): ${JSON.stringify(policy.failureNeedle)}.`;
         let session;
         let feedback = "";
         for (let attempt = 1; attempt <= 3; attempt++) {
           let receipt;
           try {
-            receipt = await edit(policy, candidateRoot, privateHome, session, feedback);
+            receipt = await edit(policy, candidateRoot, privateHome, session, [diagnostic, feedback].filter(Boolean).join("\n"));
           } catch {
             attempts.push({ attempt, receipt: "unverified", result: "editor_failed" });
             return hold("Tirion did not provide a verifiable repair receipt.");
