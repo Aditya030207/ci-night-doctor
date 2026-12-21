@@ -6,6 +6,11 @@ The reusable verifier reproduced the failure and accepted a replay of the known 
 
 The retry now distinguishes the original assertion from a new failure. A candidate that introduces a different failure is discarded before the next attempt. The checkpoint records each attempt's receipt and test outcome.
 
-**Next checkpoint.** Start from a clean, pinned failing revision and an approved repair policy. Require a fresh Tirion candidate, a completed receipt, an in-scope diff, and an unchanged protected test that fails before the edit and passes after it. Confirm the full CI suite on the exact repair revision before reporting a fresh end-to-end pass.
+Two fresh guided replays passed in one attempt each. The manifest described the exact edit locations.
+
+- **Year zero** The protected test failed before the edit and passed after it. It also checks that years 1 and 9999 remain valid. The full GitHub suite passed on the repair commit. [Regression test commit](https://github.com/Aditya030207/life-admin-dashboard/commit/bd36833b28d0bdf0992a6e115c6af887b8d2aaec) · [Repair commit](https://github.com/Aditya030207/life-admin-dashboard/commit/eaaf246f7a475bad304eecc7a05dcbeeccfaf8bd) · [Full GitHub checks](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/50737524273)
+- **Overview shortcuts** The same browser test went from failing to passing. The new candidate's source matched the exact file already checked in the draft's passing CI run.
+
+**Still open.** Test whether a short description of a failure is sufficient without instructions for the exact edits.
 
 The Life Admin repair remains unmerged. The hackathon entry remains pending.
