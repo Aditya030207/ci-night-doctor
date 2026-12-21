@@ -42,10 +42,10 @@ async function runTest(policy, verifier, env, expectedFailure) {
   }
 }
 
-async function editWithTirion(policy, candidateRoot, home, session) {
+async function editWithTirion(policy, candidateRoot, home, session, feedback = "") {
   const instruction = session
-    ? "The protected test did not verify the previous candidate. Read the current file, complete or correct the smallest necessary change, and finish after writing it."
-    : "Read the approved source file, make a minimal fix for the observation, and finish after writing it.";
+    ? `${feedback} Read only the relevant lines in the current file, complete the smallest missing change, and stop when done.`
+    : "Read only the relevant lines of the approved file. Apply the minimal edit and finish after writing it.";
   const args = [
     "--mode", "build", "--reasoning-effort", "off", "--access", "workspace",
     "--shell-sandbox", "required", "--prompt-permission-mode", "fail-on-ask",
@@ -132,15 +132,20 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion } 
         }
 
         let session;
-        for (let attempt = 1; attempt <= 2; attempt++) {
-          const receipt = await edit(policy, candidateRoot, privateHome, session);
+        let feedback = "";
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          const receipt = await edit(policy, candidateRoot, privateHome, session, feedback);
           session = receipt.session_id;
-          if (receipt.outcome?.status !== "completed" || receipt.effective_model !== "qwen3.5:4b") continue;
+          const completed = receipt.outcome?.status === "completed" && receipt.effective_model === "qwen3.5:4b";
+          console.log(`Tirion attempt ${attempt}: ${completed ? "completed" : "incomplete receipt"}.`);
           let result;
           try {
             result = await readCandidate(policy, candidateRoot, original);
           } catch (error) {
-            if (attempt === 1 && error.message.includes("did not change")) continue;
+            if (error.message.includes("did not change")) {
+              feedback = "No edit was written. Use the file editing tool and finish the approved change.";
+              continue;
+            }
             return hold("The candidate failed the approved file or patch validation.");
           }
           await writeFile(sourceFile, result.candidate);
@@ -150,6 +155,14 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion } 
           }
           if (!passed) {
             await writeFile(sourceFile, original);
+            console.log("The protected test still fails.");
+            feedback = "The protected test still failed. Review both requested behaviors in the maintainer observation and finish the remaining fix.";
+            continue;
+          }
+          if (!completed) {
+            await writeFile(sourceFile, original);
+            console.log("The protected test passed; waiting for the completed Tirion receipt.");
+            feedback = "The protected test passed. The edit is verified. Do not make any additional edits; finish the turn.";
             continue;
           }
           const { stdout: patch } = await git(verifier, ["diff", "--no-ext-diff", "--no-textconv", "HEAD", "--", policy.sourcePath]);
