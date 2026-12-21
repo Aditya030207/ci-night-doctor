@@ -66,3 +66,33 @@ The Sample CI workflow runs with read-only repository permissions, pins its Acti
 Dependabot proposes npm and GitHub Actions patch and minor updates in regular pull requests. The dependency review check fails if a PR introduces a known vulnerability rated moderate or higher. A maintainer reviews updates alongside the project tests and SonarQube checks.
 
 The automated review uses the existing demo draft. General intake and automated draft creation are later milestones.
+
+## Repair a regression in your own repository
+
+The local repository adapter accepts an explicit maintainer-approved contract for a trusted Node.js project. Start with a clean checkout of the failing commit, install its normal locked dependencies, and identify a single source file and a reproducible test. Keep the manifest outside tracked files and the test unchanged throughout the repair.
+
+```sh
+npm run repair:repo -- /absolute/path/to/repair.json unique-case-name
+```
+
+The local JSON manifest contains the following fields. Replace the example path, revision, test arguments and evidence with the values for your repository.
+
+```json
+{
+  "repoRoot": "/absolute/path/to/trusted-checkout",
+  "revision": "0123456789abcdef0123456789abcdef01234567",
+  "sourcePath": "src/quote.js",
+  "protectedPaths": ["tests/quote.test.js"],
+  "testArgs": ["test"],
+  "failureNeedle": "Expected: 0",
+  "successNeedle": "1 passed",
+  "observation": "A verified test failure describes the incorrect quote at the threshold.",
+  "maxChangedLines": 20
+}
+```
+
+Set up local Tirion and Ollama as above. The worker uses a disposable clone at the pinned revision and copies its installed dependencies. Tests run there with a restricted environment. Tirion receives only the approved source file in a separate sandbox. Omega saves the triage, repair and handover checkpoints. The worker requires the expected failure before applying a candidate, validates the candidate scope and test files, then requires a passing protected test. A verified patch is saved in `runs/<case-name>/repair.patch` for the maintainer to inspect. Reusing the same case and unchanged manifest reuses its completed receipt.
+
+This adapter is for trusted local repositories and npm commands that the maintainer has reviewed. It is a bounded repair proposal workflow. Review the patch, run the project's complete checks, and open a draft for the exact candidate revision before merger. The automatic hosted shipping review and its SonarQube quality gate remain available through the documented shift workflow.
+
+Run `npm run test:repository` to exercise the repository policy, workspace boundaries and protected verification without a paid AI key.

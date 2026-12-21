@@ -10,8 +10,10 @@
     "test": "node --test sample/test/*.test.mjs",
     "test:replay": "node --test scripts/shipping-replay.test.mjs",
     "test:workflow": "node --test scripts/workflow-replay.test.mjs",
+    "test:repository": "node --test scripts/repository-*.test.mjs",
     "handover": "node scripts/local-handover.mjs",
     "repair:demo": "node scripts/shipping-repair.mjs",
+    "repair:repo": "node scripts/repository-repair.mjs",
     "shift": "node scripts/shift.mjs",
     "shift:mac": "sh scripts/shift-on-mac.sh"
   },
