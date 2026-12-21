@@ -45,7 +45,7 @@ The shift runs the repair once and schedules ongoing GitHub and SonarQube eviden
 
 ## Tooling
 
-Tirion generated the initial shipping implementation, the repair candidate and the first implementation of the Morning Report. Omega schedules the workflow steps and saves their progress. Codex assists with review, integration, protected tests and verification. SonarQube Cloud automatically analyzes changes to the default branch.
+Tirion generated the initial shipping implementation, the repair candidate and the first Morning Report renderer. Omega schedules the workflow steps and saves their progress. SonarQube Cloud automatically analyzes changes to the default branch. Additional AI-assisted development contributed to integration, review and protected test verification.
 
 ## Demo evidence
 
@@ -61,7 +61,7 @@ The first public `main` run passed the shipping suite, the independent verifier 
 
 ## Trust boundaries
 
-The Sample CI workflow runs with read-only repository permissions, pins its Actions releases, and disables persisted checkout credentials. The repair experiment keeps the verification files outside the candidate workspace and checks the original assertions. Raw tool sessions and logs stay local. The initial shipping implementation was written with Tirion's local model; Codex corrected its Node import during review.
+The Sample CI workflow runs with read-only repository permissions, pins its Actions releases, and disables persisted checkout credentials. The repair experiment keeps the verification files outside the candidate workspace and checks the original assertions. Raw tool sessions and logs stay local. The initial shipping implementation's Node import was corrected during integration before verification.
 
 Dependabot proposes npm and GitHub Actions patch and minor updates in regular pull requests. The dependency review check fails if a PR introduces a known vulnerability rated moderate or higher. A maintainer reviews updates alongside the project tests and SonarQube checks.
 
