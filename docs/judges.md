@@ -13,6 +13,8 @@ CI Night Doctor reproduces a shipping regression, hands the repair to Tirion, an
 
 The hosted log preserves original event timestamps and selected verification fields. It excludes raw model output and local runtime paths. The separate restart log records the actual termination and recovery.
 
+Run `node scripts/verify-submission-evidence.mjs` to check the archived logs locally. It checks the recorded duration, review sequence, runner handoff, final check results, and restart counts. The original Actions and SonarQube links above provide the live records.
+
 ## Reproduce the protected checks
 
 From a fresh checkout, use Node.js 22.18 or later.
