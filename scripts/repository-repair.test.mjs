@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { loadRepairPolicy } from "../src/repository-policy.mjs";
 import { prepareRepositoryRepair } from "../src/repository-repair.mjs";
 
-async function fixture(t) {
+async function fixture(t, { largeSource = false } = {}) {
   const root = await realpath(await mkdtemp(join(tmpdir(), "repository-repair-test-")));
   t.after(() => rm(root, { recursive: true, force: true }));
   const repoRoot = join(root, "repo");
@@ -21,7 +21,7 @@ async function fixture(t) {
   }));
   await writeFile(join(repoRoot, "package-lock.json"), '{"name":"repair-fixture","lockfileVersion":3,"packages":{}}');
   const sourcePath = "src/quote.js";
-  const original = "export const fee = () => 99;\n";
+  const original = "export const fee = () => 99;\n" + (largeSource ? `// ${"source context ".repeat(1300)}\n` : "");
   await writeFile(join(repoRoot, sourcePath), original);
   const protectedPath = "tests/quote.test.js";
   const protectedTest = 'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { fee } from "../src/quote.js";\nconsole.log("Unapproved fixture log text");\ntest("fee", () => assert.equal(fee(), 0));\n';
@@ -187,4 +187,49 @@ console.log(JSON.stringify({
     { attempt: 1, receipt: "incomplete", stopReason: "recovery_exhausted", modelSteps: 8, deniedTools: 2, result: "unchanged" },
     { attempt: 2, receipt: "completed", modelSteps: 3, deniedTools: 0, result: "passed" },
   ]);
+});
+
+test("moderately large approved files give Tirion full source context in fresh bounded turns", async (t) => {
+  const f = await fixture(t, { largeSource: true });
+  const policy = await f.load();
+  const binary = join(f.repoRoot, "..", "tirion-inline-fixture.mjs");
+  await writeFile(binary, `#!/usr/bin/env node
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const args = process.argv.slice(2);
+const flag = (name) => args[args.indexOf(name) + 1];
+const source = readFileSync("src/quote.js", "utf8");
+const prompt = flag("--prompt");
+assert.ok(prompt.includes("Maintainer's bug description: The protected fee test expects a free quote."));
+assert.ok(prompt.includes(source));
+assert.ok(prompt.includes(createHash("sha256").update(source).digest("hex")));
+assert.ok(!prompt.includes("Unapproved fixture log text"));
+assert.ok(!args.includes("--resume"));
+assert.deepEqual(args.flatMap((arg, i) => arg === "--allow-tool" ? [args[i + 1]] : []), ["read_slice", "apply_patch", "resolve_edit_failure"]);
+assert.equal(flag("--deny-tool"), "shell");
+assert.equal(flag("--shell-sandbox"), "required");
+assert.equal(flag("--max-output-tokens"), "2200");
+assert.equal(process.env.OLLAMA_NUM_CTX, "65536");
+const marker = join(process.env.TIRION_HOME, "attempt");
+if (existsSync(marker)) writeFileSync("src/quote.js", source.replace("99", "0"));
+else writeFileSync(marker, "first");
+console.log(JSON.stringify({
+  provider: "ollama", configured_model: "qwen3.5:4b", effective_model: "qwen3.5:4b",
+  outcome: { status: "completed" }, session_id: "sess_abc",
+  sandbox_degraded: false, approval_bypass: false,
+}));
+`, { mode: 0o700 });
+  const previous = process.env.TIRION_BIN;
+  t.after(() => {
+    if (previous === undefined) delete process.env.TIRION_BIN;
+    else process.env.TIRION_BIN = previous;
+  });
+  process.env.TIRION_BIN = binary;
+  const worker = await prepareRepositoryRepair(policy);
+  const result = await worker.run();
+  assert.equal(result.status, "verified", result.reason);
+  assert.deepEqual(result.attempts.map((attempt) => attempt.result), ["unchanged", "passed"]);
+  assert.equal(await readFile(join(f.repoRoot, policy.sourcePath), "utf8"), f.original);
 });
