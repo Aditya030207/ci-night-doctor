@@ -1,68 +1,95 @@
 # CI Night Doctor
 
-CI Night Doctor is a Night Shift project for reproducible functional CI regressions. The first milestone uses a small shipping quote calculator with a known failure at the free shipping threshold.
+<p align="center">
+  <img src="docs/assets/cover.webp" alt="CI Night Doctor. Evidence you can review over your morning coffee." width="100%">
+</p>
 
-[Judge quickstart and evidence](docs/judges.md) · [Morning Report](docs/morning-report.md)
+**An overnight crew for reproducible CI regressions.** Omega coordinates the work and recovers interrupted steps. Tirion writes a bounded repair. Protected tests and SonarQube determine whether the candidate is ready for human review.
 
-## Local checks
+[Watch the submitted demo (1:28)](https://youtu.be/TnvFhlSmo3o) · [Judge quickstart](docs/judges.md) · [Morning Report](docs/morning-report.md) · [Run the crew](docs/running.md)
 
-Use Node.js 22.18 or newer. Install the pinned dependencies with `npm ci --ignore-scripts`.
+[![CI on main](https://github.com/Aditya030207/ci-night-doctor/actions/workflows/sample-ci.yml/badge.svg?branch=main)](https://github.com/Aditya030207/ci-night-doctor/actions/workflows/sample-ci.yml)
+[![SonarQube main quality gate](https://sonarcloud.io/api/project_badges/measure?project=Aditya030207_ci-night-doctor&metric=alert_status)](https://sonarcloud.io/project/overview?id=Aditya030207_ci-night-doctor)
+[![MIT License](https://img.shields.io/badge/license-MIT-285c45)](LICENSE)
 
-- `npm test` checks the shipping contract, including the threshold, surrounding values, and invalid inputs.
-- `npm run test:replay` checks that the independent verifier rejects a controlled off-by-one regression and accepts the known-good fixture. This test runs without credentials.
-- `npm run test:workflow` stops a child process after the triage checkpoint and verifies that Omega resumes at the handover. It uses a scripted model so it can run in CI without a model download or API key.
+## The morning brief
 
-## Run a local handover with Omega
+[![Morning brief showing the overnight timeline, 26 completed reviews, five passing protected tests and the 81-second runner transfer](docs/assets/morning-brief.png)](docs/shift-report.html)
 
-Start Ollama on `127.0.0.1:11434` and download `qwen3.5:4b` once. Put a short, sanitized CI observation in a text file, then run:
+The qualifying shift ran for **6 hours 10 minutes** across two GitHub-hosted Linux runners. It repaired one shipping regression and completed 26 scheduled reviews. The Morning Report tells the maintainer what happened and which draft is ready for review. The interactive archive also includes the separate live restart drill and Life Admin repair.
 
-```sh
-npm run handover -- observation.txt example
+[Open the report HTML](docs/shift-report.html) (save or check out the repository, then open in a browser) · [Original hosted run](https://github.com/Aditya030207/ci-night-doctor/actions/runs/50513321604) · [Timestamped logs](runs/submission/hosted-shift.jsonl)
+
+## Proof, by case
+
+| Outcome | Recorded evidence |
+| --- | --- |
+| **A $50 shipping regression repaired** | The broken boundary returned $4.99. Tirion restored the $0.00 fee; all five protected tests passed. [Failing CI](https://github.com/Aditya030207/ci-night-doctor/actions/runs/50268830956) · [Repair](https://github.com/Aditya030207/ci-night-doctor/pull/1) · [Passing CI](https://github.com/Aditya030207/ci-night-doctor/actions/runs/50269518300) |
+| **The crew survived an interruption** | A separate live process kill stopped after repair and review. Omega resumed at handover, recording one completed repair and one completed review. [Restart log](runs/submission/restart.jsonl) · [Reproduce the checks](#try-the-checks) |
+| **A real app repaired from a short report** | Life Admin Dashboard had stale search and type filters through two Overview navigation routes. Tirion generated the patch from the original description. Both unchanged browser tests failed in three baseline runs and passed in three candidate runs. [Failing baseline](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51119868490) · [Tirion draft](https://github.com/Aditya030207/life-admin-dashboard/pull/4) |
+| **The same Life Admin revision passed both gates** | Commit `3508f30` passed lint, build, 29 unit tests and 21 browser tests. SonarQube measured 100% coverage on the new code. [Full CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51129059109) · [SonarQube](https://sonarcloud.io/dashboard?id=Aditya030207_life-admin-dashboard&pullRequest=4) · [Receipt](runs/submission/life-admin-repair.json) |
+
+[![Recorded Life Admin home-link regression before and after Tirion repair](docs/assets/life-admin-before-after.webp)](https://github.com/Aditya030207/life-admin-dashboard/pull/4)
+
+The Life Admin repairs are separate trials. The six-hour qualifying log covers the shipping repair and its scheduled reviews.
+
+## How the repository repair works
+
+```mermaid
+flowchart TD
+    A["Maintainer approves a failure and test contract"] --> B["Omega triage"]
+    B --> C["Protected baseline replay"]
+    C -->|"Stable failure"| D["Tirion in isolated candidate"]
+    C -->|"Mixed or unknown"| H["Hold for review"]
+    D --> E["Protected tests and scope checks"]
+    E -->|"Verified patch"| F["Maintainer publishes draft"]
+    E -->|"Unverified"| H
+    F --> G["Exact revision: CI + SonarQube"]
+    G -->|"Both pass"| I["Morning Report / ready for review"]
+    G -->|"Stale or failed"| H
+    H --> I
 ```
 
-Omega first summarizes the observation, then generates a handover with one next action. Each completed step is saved in the local `runs/<case-name>` directory. Run the same command after an interruption to resume, or to print the stored result for a finished run. Use one process per case. The `runs/` directory is ignored by Git because it contains the observation and model output.
+- **Omega** runs the triage, repair, review and handover workflow with persistent checkpoints. The hosted shift transfers its structured evidence between runners.
+- **Tirion** works in a disposable candidate directory. The repository adapter verifies the same failure three times and accepts a candidate only after three passing runs with unchanged protected files.
+- **SonarQube and GitHub Actions** validate the exact draft commit. The reviewer checks the source digest and confirms the full CI run and SonarQube analysis correspond to the approved pull request.
 
-## Run the shipping repair and shift
+## Try the checks
 
-Use the `qwen3.5:4b` model on local Ollama. Start Ollama with `OLLAMA_CONTEXT_LENGTH=32768` and `OLLAMA_NO_CLOUD=1`. Put Tirion on `PATH` or set `TIRION_BIN` to the executable as shown in `.env.example`.
+Node.js 22.18+ and npm. The archived evidence replay and deterministic regression tests need no AI credentials.
 
-```sh
-npm run repair:demo -- shipping-repair
-npm run repair:demo -- shipping-review --review
-npm run shift -- pilot --smoke
-npm run shift -- night-shift
+```bash
+git clone https://github.com/Aditya030207/ci-night-doctor.git
+cd ci-night-doctor
+npm ci --ignore-scripts
+npm test
+npm run test:replay
+npm run test:workflow
+npm run test:repository
+npm run test:evidence
+npm run report:archive:check
 ```
 
-On a Mac laptop, use `npm run shift:mac -- night-shift` and keep the adapter connected and the lid open. The launcher checks AC power and lid state, then holds a sleep assertion for the lifetime of the runner. The display can turn off. Closing the lid can still suspend the Mac and break the qualifying run.
+The workflow tests use scripted models and real child-process termination. The archived hosted shift and separate restart logs record live Tirion and Omega execution.
 
-The manually dispatched **Hosted night shift verification** workflow runs a two-stage test on standard Linux GitHub runners. It transfers the structured log between machines, checks the original verified repair digest, and continues review numbering without repeating the repair. The full mode measures at least 185 minutes of runner activity on each machine and rejects a runner handoff longer than 15 minutes. Only the structured event log and Morning Report are uploaded. Use pilot mode to verify the Linux toolchain and handoff before a full run.
+Generate the browsable archive with `npm run report:archive`; open `docs/shift-report.html` locally. Full setup for [local inference](docs/running.md#run-the-shipping-repair-and-shift), [hosted shifts](docs/running.md#run-the-shipping-repair-and-shift), [your own repository](docs/running.md#repair-a-regression-in-your-own-repository), and [exact-draft review](docs/running.md#review-a-repository-repair-draft) is in the running guide.
 
-After a full hosted shift ends, **Night Shift reports** posts the outcome in its GitHub Actions summary. A successful run includes the generated Morning Report and a link to the original evidence.
+## Judging evidence
 
-The repair demo introduces the isolated shipping threshold regression, reproduces it with protected tests, and calls Tirion in a scratch workspace. It accepts only the expected one-line repair and reruns the tests. The optional review checks public GitHub and SonarQube data for the demo draft, including the exact candidate source, action app and SonarQube app. Use a new case name to start a new run, and reuse the same case name to load its checkpoint.
+| Criterion | Where to check |
+| --- | --- |
+| Tirion and SonarQube | [Build journal](docs/build-journal.md) and [Life Admin repair](https://github.com/Aditya030207/life-admin-dashboard/pull/4) |
+| Omega | [6-hour log](runs/submission/hosted-shift.jsonl), [restart evidence](runs/submission/restart.jsonl), [workflow tests](scripts/workflow-replay.test.mjs) |
+| Tools working together | [Exact revision reviewer](src/repository-review.mjs), [protected repair worker](src/repository-repair.mjs) |
+| Real-world trust | [Failed attempts and fixes](docs/repair-follow-up.md), [security policy](SECURITY.md) |
+| Demo | [Submitted demo](https://youtu.be/TnvFhlSmo3o) and [judge quickstart](docs/judges.md) |
 
-The shift runs the repair once and schedules ongoing GitHub and SonarQube evidence checks. Omega triages each observation and generates the handover. On a local model timeout, Omega retries the incomplete review once from its saved checkpoint. The coordinator saves timestamped events and a Morning Report containing verified facts and any holds. `--smoke` schedules two minutes of reviews after the initial repair attempt finishes. The full shift runs for six hours and ten minutes with checks every fifteen minutes. Keep the machine running and the configured Ollama server available throughout.
+## What went wrong and what remains
 
-## Tooling
+Early attempts at the two-route Life Admin repair were held. A stronger model through Tirion eventually generated an independently verified patch from the same short description. The initial SonarQube scan had no coverage data. Rerunning the unchanged protected browser tests with measurement produced the passing coverage report.
 
-Tirion generated the initial shipping implementation, the repair candidate and the first implementation of the Morning Report. Omega schedules the workflow steps and saves their progress. Codex assists with review, integration, protected tests and verification. SonarQube Cloud automatically analyzes changes to the default branch.
+The reusable adapter currently requires a trusted Node.js repository and a maintainer-approved test contract. It produces the repair receipt and patch for a human to publish. Automatic discovery and publication across arbitrary repositories remain future work.
 
-## Demo evidence
+[Full repair history](docs/repair-follow-up.md) · [Repository map](docs/repository-map.md) · [Build journal](docs/build-journal.md) · [Security](SECURITY.md)
 
-[Morning Report from the completed hosted shift](docs/morning-report.md)
-
-The first public `main` run passed the shipping suite, the independent verifier and Omega's process recovery check. A separate demo branch introduced an off-by-one threshold: GitHub Actions observed a fee of 499 cents at the free-shipping minimum while the other four shipping tests passed. Omega processed a summary of the failure locally. Tirion applied the one-line repair after an operator follow-up, and the operator verified the candidate and opened a draft against the demo branch.
-
-- [Passing baseline on GitHub Actions](https://github.com/Aditya030207/ci-night-doctor/actions/runs/50268099060)
-- [Failing scenario on GitHub Actions](https://github.com/Aditya030207/ci-night-doctor/actions/runs/50268830956)
-- [Passing candidate on GitHub Actions](https://github.com/Aditya030207/ci-night-doctor/actions/runs/50269518300)
-- [Repair draft for the demo branch](https://github.com/Aditya030207/ci-night-doctor/pull/1)
-- [SonarQube Cloud project and quality gate](https://sonarcloud.io/project/overview?id=Aditya030207_ci-night-doctor)
-
-## Trust boundaries
-
-The Sample CI workflow runs with read-only repository permissions, pins its Actions releases, and disables persisted checkout credentials. The repair experiment keeps the verification files outside the candidate workspace and checks the original assertions. Raw tool sessions and logs stay local. The initial shipping implementation was written with Tirion's local model; Codex corrected its Node import during review.
-
-Dependabot proposes npm and GitHub Actions patch and minor updates in regular pull requests. The dependency review check fails if a PR introduces a known vulnerability rated moderate or higher. A maintainer reviews updates alongside the project tests and SonarQube checks.
-
-The automated review uses the existing demo draft. General intake and automated draft creation are later milestones.
+Built for [WeMakeDevs Night Shift](https://www.wemakedevs.org/hackathons/nightshift) with Tirion, Omega and SonarQube. MIT licensed.

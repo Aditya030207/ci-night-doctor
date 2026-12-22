@@ -2,7 +2,7 @@
 
 CI Night Doctor reproduces a shipping regression, hands the repair to Tirion, and gives the maintainer a draft backed by protected tests and exact-revision checks. At the free-shipping minimum of $50.00, the broken version charged $4.99. The repaired version charged $0.00 and passed all five shipping tests.
 
-[Watch the 94-second demo](https://github.com/Aditya030207/ci-night-doctor/releases/download/night-shift-demo/night-shift-demo.mp4)
+[Watch the 88-second submitted demo](https://youtu.be/TnvFhlSmo3o)
 
 ## Evidence from the hosted shift
 
@@ -13,6 +13,8 @@ CI Night Doctor reproduces a shipping regression, hands the repair to Tirion, an
 
 The hosted log preserves original event timestamps and selected verification fields. It excludes raw model output and local runtime paths. The separate restart log records the actual termination and recovery.
 
+Run `node scripts/verify-submission-evidence.mjs` to check the archived logs locally. It checks the recorded duration, review sequence, runner handoff, final check results, and restart counts. The original Actions and SonarQube links above provide the live records.
+
 ## Reproduce the protected checks
 
 From a fresh checkout, use Node.js 22.18 or later.
@@ -22,10 +24,28 @@ npm ci --ignore-scripts
 npm test
 npm run test:replay
 npm run test:workflow
+npm run test:repository
+npm run test:evidence
 ```
 
-The shipping replay checks that the broken revision fails at the expected boundary and the repaired revision passes. The workflow replay starts and terminates a real child process and verifies that Omega resumes the unfinished step. The repeatable test uses a scripted model. The separate live restart and hosted run above used Tirion and the local Ollama model.
+The shipping replay checks that the broken revision fails at the expected boundary and the repaired revision passes. The workflow suite kills a real child process after triage and again during a separate repair attempt. It checks that Omega reruns the isolated shipping repair and reuses completed triage. An interrupted repository adapter case stops for maintainer review because its npm scripts can have external effects. These repeatable tests use a scripted model. The separate live restart and hosted run above used Tirion and the local Ollama model.
+
+## Evidence on a second repository
+
+The protected browser test in Life Admin Dashboard failed on the pinned original revision. In a separate live trial, Omega gave Tirion a short bug description, approved source and the reproduced assertion. Tirion generated a bounded patch. Both the push and pull request verified that exact patch through lint, build, unit and browser checks. [Original failed CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/50603296674) · [Tirion repair draft](https://github.com/Aditya030207/life-admin-dashboard/pull/2) · [Passing pull request CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/50871498424)
+
+A later home-link test caught a navigation path outside the original repair's coverage. The standalone app draft includes the separately implemented fix for both routes. [Repair scope and replay results](repair-follow-up.md) · [Home-link follow-up](https://github.com/Aditya030207/life-admin-dashboard/pull/3)
+
+A fresh Tirion repair then handled both Overview routes from the original short report and protected test feedback. It changed only the approved source file. Omega verified three failing baseline runs and three passing candidate runs. On the same commit, the full Life Admin CI workflow passed and SonarQube measured 100% coverage on the new code. [Draft repair](https://github.com/Aditya030207/life-admin-dashboard/pull/4) · [Full CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51129059109) · [SonarQube gate](https://sonarcloud.io/dashboard?id=Aditya030207_life-admin-dashboard&pullRequest=4) · [Browser coverage run](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51131839881)
+
+## Repeated verification
+
+The repository adapter stops before editing if the protected failure disappears during replay. It emits a patch only after three passing results for the same candidate and keeps the outcome sequence in the receipt. Regression tests cover an inconsistent baseline and a candidate that passes once before failing. Repeated verification was inspired by [Flaky Hunter](https://github.com/Bharath-970/flaky-hunter) and [TestTrust](https://github.com/Kunal-deadlock/TestTrust).
+
+## Review the exact repair commit
+
+The repository adapter's [draft reviewer](running.md#review-a-repository-repair-draft) matches the published source to the protected repair receipt. It holds a draft if the source, baseline, full GitHub CI run, or SonarQube result is missing or belongs to a different commit. This review step takes inspiration from the linked checks in [Mafia CI's repair proof](https://github.com/prx-my/mdutils-mafia/pull/2) and [Doorknock's morning report](https://github.com/big14way/doorknock/blob/main/runs/night-2026-12-22/morning-report.md).
 
 ## Run the hosted crew
 
-In the project repository, a maintainer can dispatch pilot mode for a short run or full mode for a six-hour shift. The workflow checks this repository and its public repair draft. [Hosted workflow](https://github.com/Aditya030207/ci-night-doctor/actions/workflows/hosted-shift.yml) · [Local tool setup](../README.md#run-the-shipping-repair-and-shift)
+In the project repository, a maintainer can dispatch pilot mode for a short run or full mode for a six-hour shift. The workflow checks this repository and its public repair draft. [Hosted workflow](https://github.com/Aditya030207/ci-night-doctor/actions/workflows/hosted-shift.yml) · [Local tool setup](running.md#run-the-shipping-repair-and-shift)

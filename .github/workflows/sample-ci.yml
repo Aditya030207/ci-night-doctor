@@ -36,3 +36,16 @@ jobs:
         env:
           NIGHT_SHIFT_SOURCE: sample/src/quote.mjs
       - run: npm run test:workflow
+      - run: npm run test:repository
+      - run: npm run test:evidence
+      - run: npm run report:archive:check
+      - name: Archive the browsable Morning Report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: morning-brief
+          path: |
+            README.md
+            docs/
+            runs/submission/
+          if-no-files-found: error
+          retention-days: 30

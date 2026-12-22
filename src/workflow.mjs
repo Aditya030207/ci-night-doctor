@@ -86,11 +86,17 @@ export function recordProgress(stateDir, event) {
   });
 }
 
+async function reviewFromCheckpoint(checkpoint, refresh) {
+  const { repair, review } = checkpoint?.state.nodes ?? {};
+  return refresh && repair?.content?.status === "verified" ? refresh() : review?.content;
+}
+
 export async function runLocalCase({
   observation,
   caseId,
   stateRoot = defaultStateRoot,
   repairShipping,
+  repairRepository,
   reviewShipping,
   provider = createOllamaChatProvider({
     id: "ollama:qwen3.5:4b",
@@ -107,13 +113,15 @@ export async function runLocalCase({
     throw new Error("Expected a short CI observation.");
   }
   const stateDir = openCaseDirectory(caseId, stateRoot);
+  if (repairShipping && repairRepository) throw new Error("Choose one repair worker per case.");
   if (reviewShipping && !repairShipping) throw new Error("Draft review requires a verified repair workflow.");
+  const repair = repairRepository ?? repairShipping;
   const path = join(stateDir, "checkpoint.json");
   const saved = readCase(path);
   const input = { observation };
-  const workflowId = reviewShipping ? "local-shipping-review-v1" :
+  const workflowId = repairRepository ? "local-repository-repair-v1" : reviewShipping ? "local-shipping-review-v1" :
     repairShipping ? "local-shipping-repair-v1" : "local-ci-handover-v1";
-  const repairKey = repairShipping?.key;
+  const repairKey = repair?.key;
   if (saved && (saved.observation !== observation || saved.model !== provider.id ||
     (saved.workflowId ?? "local-ci-handover-v1") !== workflowId || saved.repairKey !== repairKey)) {
     throw new Error("Checkpoint belongs to a different observation, model, workflow or source fixture.");
@@ -122,20 +130,25 @@ export async function runLocalCase({
   const [triage, handover] = roles.map((role) => ({ ...role, model: provider.id }));
   const tools = new ToolRegistry();
   const repairSteps = [];
-  if (repairShipping) {
+  if (repair) {
     tools.register(tool({
-      name: "repair_shipping",
-      description: "Run Tirion and protected checks for the controlled shipping fixture.",
+      name: repairRepository ? "repair_repository" : "repair_shipping",
+      description: repairRepository
+        ? "Run Tirion and protected checks for a maintainer-approved repository revision."
+        : "Run Tirion and protected checks for the controlled shipping fixture.",
       inputSchema: {},
-      execute: repairShipping.run,
+      // Only the shipping fixture controls all tests. Repository npm scripts can have external effects.
+      ...(!repairRepository && { annotations: { idempotent: true } }),
+      execute: repair.run,
     }));
-    repairSteps.push(toolStep("repair", "repair_shipping", { arguments: {} }));
+    repairSteps.push(toolStep("repair", repairRepository ? "repair_repository" : "repair_shipping", { arguments: {} }));
   }
   if (reviewShipping) {
     tools.register(tool({
       name: "review_shipping",
       description: "Read GitHub and SonarQube evidence for the existing demo draft.",
       inputSchema: { repairStatus: "string" },
+      annotations: { readOnly: true },
       execute: ({ repairStatus }) => repairStatus === "verified"
         ? reviewShipping()
         : { status: "held", reason: "The local candidate must pass verification before draft review." },
@@ -144,7 +157,7 @@ export async function runLocalCase({
   }
   const handoverContext = [
     "Original observation: {{input.observation}}\nTriage: {{nodes.triage.content}}",
-    ...(repairShipping ? ["Protected verifier outcome: {{nodes.repair.content.status}}"] : []),
+    ...(repair ? ["Protected verifier outcome: {{nodes.repair.content.status}}"] : []),
     ...(reviewShipping ? ["Draft review status: {{nodes.review.content.status}}"] : []),
   ].join("\n");
   const { workflow } = defineWorkflow({
@@ -168,20 +181,20 @@ export async function runLocalCase({
       reused: true,
       output: saved.checkpoint.state.nodes.result,
       repair: saved.checkpoint.state.nodes.repair?.content,
-      review: saved.checkpoint.state.nodes.review?.content,
+      review: await reviewFromCheckpoint(saved.checkpoint, reviewShipping),
     };
   }
 
   const journalPath = join(stateDir, "tool-journal.jsonl");
   const existingJournal = lstatSync(journalPath, { throwIfNoEntry: false });
-  if (repairShipping && existingJournal && !existingJournal.isFile()) {
+  if (repair && existingJournal && !existingJournal.isFile()) {
     throw new Error("Invalid repair journal file.");
   }
   recordProgress(stateDir, { event: saved ? "workflow_resumed" : "workflow_started" });
   const runner = new AgentWorkflowRunner({
     agents: [triage, handover],
     runtime: new OmegaRuntime({ tools, providers: new ProviderRegistry().register(provider) }),
-    journal: repairShipping ? { store: new FileOmegaDurableTaskJournalStore(journalPath), runId: caseId } : undefined,
+    journal: repair ? { store: new FileOmegaDurableTaskJournalStore(journalPath), runId: caseId } : undefined,
     onCheckpoint: (checkpoint) => {
       const temporaryPath = join(stateDir, `checkpoint-${randomUUID()}.tmp`);
       writeFileSync(temporaryPath, JSON.stringify({ observation, model: provider.id, workflowId, repairKey, checkpoint }), {
@@ -210,10 +223,11 @@ export async function runLocalCase({
     throw new Error(failed?.error || `Omega workflow returned ${result.status}.`);
   }
   const lastCheckpoint = result.checkpoints.at(-1);
+  const refreshReview = saved?.checkpoint.completedNodeIds.includes("review") ? reviewShipping : undefined;
   return {
     ...result,
     repair: lastCheckpoint?.state.nodes.repair?.content,
-    review: lastCheckpoint?.state.nodes.review?.content,
+    review: await reviewFromCheckpoint(lastCheckpoint, refreshReview),
   };
 }
 
