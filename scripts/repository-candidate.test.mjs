@@ -5,11 +5,37 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
-import { createCandidateWorkspace, readCandidate } from "../src/repository-candidate.mjs";
+import { applyLineProposal, createCandidateWorkspace, readCandidate } from "../src/repository-candidate.mjs";
 
 const run = promisify(execFile);
 const original = "export const first = 1;\nexport const second = 2;\n";
 const fixed = original.replace("first = 1", "first = 3");
+
+const proposalBlock = (range, after) => `EDIT ${range}\n${after}\nEND`;
+
+test("applies disjoint line edits against the original source with literal bytes", () => {
+  const last = proposalBlock("2-2", 'export const second = "$&";');
+  const first = proposalBlock("1-1", "export const first = 3;");
+  assert.deepEqual(applyLineProposal(original, `${last}\n\n${first}`), {
+    candidate: 'export const first = 3;\nexport const second = "$&";\n',
+  });
+  assert.deepEqual(applyLineProposal("a\r\nb\r\n", proposalBlock("1-1", "c")), { candidate: "c\r\nb\r\n" });
+  const fenced = ["Proposed change", "EDIT 2-2", "```js", "export const second = 4;", "```", "End of proposal"].join("\n");
+  assert.deepEqual(applyLineProposal(original, fenced), { candidate: "export const first = 1;\nexport const second = 4;\n" });
+  assert.deepEqual(applyLineProposal(original, "INSERT AFTER 1\n// Added\nEND"), {
+    candidate: "export const first = 1;\n// Added\nexport const second = 2;\n",
+  });
+});
+
+test("rejects malformed, out-of-bounds and overlapping proposals", () => {
+  assert.deepEqual(applyLineProposal(original, "arbitrary proposal"), { invalid: "format" });
+  assert.deepEqual(applyLineProposal(original, "EDIT 1-1\nunterminated"), { invalid: "format" });
+  assert.deepEqual(applyLineProposal(original, proposalBlock("3-3", "bad")), { invalid: "range" });
+  const wide = proposalBlock("1-2", "one");
+  const narrow = proposalBlock("2-2", "two");
+  assert.deepEqual(applyLineProposal(original, `${wide}\n${narrow}`), { invalid: "overlap" });
+  assert.deepEqual(applyLineProposal(original, `${wide}\nINSERT AFTER 1\nthree\nEND`), { invalid: "overlap" });
+});
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "night-shift-candidate-test-"));

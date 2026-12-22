@@ -115,6 +115,55 @@ export async function createCandidateWorkspace(policy, temporaryRoot) {
   return { candidateRoot, original };
 }
 
+export function applyLineProposal(source, answer) {
+  if (typeof answer !== "string" || Buffer.byteLength(answer) > 16 * 1024 || answer.includes("\0")) {
+    return { invalid: "format" };
+  }
+  const trailingNewline = source.endsWith("\n");
+  const lines = source.split("\n");
+  if (trailingNewline) lines.pop();
+  const output = answer.replaceAll("\r\n", "\n").trim().split("\n");
+  const edits = [];
+  for (let index = 0; index < output.length; index++) {
+    const header = output[index].trim();
+    const match = /^(?:EDIT (\d{1,6})-(\d{1,6})|INSERT AFTER (\d{1,6}))$/.exec(header);
+    if (!match) {
+      if (/^(?:EDIT|INSERT AFTER) /.test(header)) return { invalid: "format" };
+      continue;
+    }
+    if (edits.length === 8) return { invalid: "format" };
+    const insertion = match[3] !== undefined;
+    const start = insertion ? Number(match[3]) : Number(match[1]) - 1;
+    const end = insertion ? start : Number(match[2]);
+    if (start < 0 || end > lines.length || (insertion ? start === 0 : end <= start)) return { invalid: "range" };
+    const fenced = /^```[a-zA-Z0-9_-]*$/.test(output[index + 1]?.trim());
+    const first = index + (fenced ? 2 : 1);
+    index = first;
+    const terminator = fenced ? "```" : "END";
+    while (index < output.length && output[index].trim() !== terminator) {
+      if (!fenced && /^(?:EDIT|INSERT AFTER) /.test(output[index].trim())) return { invalid: "format" };
+      index++;
+    }
+    if (index === output.length) return { invalid: "format" };
+    const replacement = output.slice(first, index);
+    if (insertion && !replacement.length) return { invalid: "format" };
+    const nearby = lines[insertion ? start - 1 : start];
+    const newLines = nearby.endsWith("\r") ? replacement.map((line) => line + "\r") : replacement;
+    edits.push({ start, end, newLines });
+  }
+  if (!edits.length) return { invalid: "format" };
+  edits.sort((a, b) => b.start - a.start);
+  let next = lines.length;
+  let prior;
+  for (const edit of edits) {
+    if (edit.end > next || edit.start === prior) return { invalid: "overlap" };
+    lines.splice(edit.start, edit.end - edit.start, ...edit.newLines);
+    next = edit.start;
+    prior = edit.start;
+  }
+  return { candidate: lines.join("\n") + (trailingNewline ? "\n" : "") };
+}
+
 async function changedLineCount(original, candidate, temporaryRoot) {
   const scratch = await mkdtemp(join(temporaryRoot, "candidate-diff-"));
   try {

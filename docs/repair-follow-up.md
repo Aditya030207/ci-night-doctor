@@ -17,6 +17,12 @@ The same short description initially failed because Tirion spent its eight model
 
 An independent trial then supplied the full approved file as source context. Tirion received the original observation and the runtime assertion fragment, with no instructions for the exact edits. The first attempt left the file unchanged. The second generated a four-line repair using the local 4B model, and Omega verified it against the original protected browser test. The exact source also passed lint, 29 unit tests, a production build and 20 browser tests. Both GitHub CI runs passed on the independent repair commit. [Independent draft](https://github.com/Aditya030207/life-admin-dashboard/pull/2) · [Passing CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/50871498424)
 
-The reusable worker now provides complete source context for moderately large approved files, with fresh repair turns and the same protected-test and patch limits.
+## Three fresh runs
+
+The reusable worker now asks Tirion for read-only proposals using numbered source excerpts selected from the original file and short description. It applies only valid, disjoint line ranges. The separate protected verifier still rejects oversized edits and checks the unchanged test on the original and repaired source.
+
+Three fresh runs using the configured local 9B model reproduced the original failure and produced candidates that passed the unchanged browser test. They took two, one, and four attempts. The three generated patches had different contents. This measured three successful repairs of the tested workflow, with each run starting from the same failing revision and receiving the same description and approved failure fragment. The earlier 4B batch held all three repairs when its proposals could not be applied.
+
+The earlier [independent repair draft](https://github.com/Aditya030207/life-admin-dashboard/pull/2) preserves the four-line patch and its original CI evidence.
 
 The Life Admin repair remains unmerged. The hackathon entry remains pending.

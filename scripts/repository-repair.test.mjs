@@ -189,36 +189,41 @@ console.log(JSON.stringify({
   ]);
 });
 
-test("moderately large approved files give Tirion full source context in fresh bounded turns", async (t) => {
+test("an invalid line range retries the read-only Tirion proposal against the unchanged approved source", async (t) => {
   const f = await fixture(t, { largeSource: true });
   const policy = await f.load();
   const binary = join(f.repoRoot, "..", "tirion-inline-fixture.mjs");
   await writeFile(binary, `#!/usr/bin/env node
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 const args = process.argv.slice(2);
 const flag = (name) => args[args.indexOf(name) + 1];
 const source = readFileSync("src/quote.js", "utf8");
 const prompt = flag("--prompt");
-assert.ok(prompt.includes("Maintainer's bug description: The protected fee test expects a free quote."));
-assert.ok(prompt.includes(source));
-assert.ok(prompt.includes(createHash("sha256").update(source).digest("hex")));
+assert.ok(prompt.includes("Maintainer observation: The protected fee test expects a free quote."));
+assert.ok(prompt.includes("1| export const fee = () => 99;"));
+assert.ok(source.startsWith("export const fee = () => 99;"));
 assert.ok(!prompt.includes("Unapproved fixture log text"));
 assert.ok(!args.includes("--resume"));
-assert.deepEqual(args.flatMap((arg, i) => arg === "--allow-tool" ? [args[i + 1]] : []), ["read_slice", "apply_patch", "resolve_edit_failure"]);
-assert.equal(flag("--deny-tool"), "shell");
+assert.ok(!args.includes("--allow-tool"));
+assert.equal(flag("--mode"), "ask");
+assert.equal(flag("--deny-tool"), "*");
 assert.equal(flag("--shell-sandbox"), "required");
-assert.equal(flag("--max-output-tokens"), "2200");
+assert.equal(flag("--max-model-requests"), "4");
 assert.equal(process.env.OLLAMA_NUM_CTX, "65536");
+assert.equal(process.env.TIRION_TOOL_CHOICE, "none");
 const marker = join(process.env.TIRION_HOME, "attempt");
-if (existsSync(marker)) writeFileSync("src/quote.js", source.replace("99", "0"));
-else writeFileSync(marker, "first");
+const second = existsSync(marker);
+if (!second) writeFileSync(marker, "first");
+if (second) assert.ok(prompt.includes("previous proposal had an invalid edit format"));
+const range = second ? "1-1" : "99-99";
 console.log(JSON.stringify({
   provider: "ollama", configured_model: "qwen3.5:4b", effective_model: "qwen3.5:4b",
   outcome: { status: "completed" }, session_id: "sess_abc",
   sandbox_degraded: false, approval_bypass: false,
+  final_text: ["EDIT " + range, "export const fee = () => 0;", "END"].join("\\n"),
+  tools: { calls: 0 },
 }));
 `, { mode: 0o700 });
   const previous = process.env.TIRION_BIN;
@@ -230,6 +235,9 @@ console.log(JSON.stringify({
   const worker = await prepareRepositoryRepair(policy);
   const result = await worker.run();
   assert.equal(result.status, "verified", result.reason);
-  assert.deepEqual(result.attempts.map((attempt) => attempt.result), ["unchanged", "passed"]);
+  assert.deepEqual(result.attempts.map(({ result, validation }) => ({ result, validation })), [
+    { result: "invalid_proposal", validation: "range" },
+    { result: "passed", validation: undefined },
+  ]);
   assert.equal(await readFile(join(f.repoRoot, policy.sourcePath), "utf8"), f.original);
 });
