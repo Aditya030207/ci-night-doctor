@@ -61,7 +61,6 @@ Node.js 22.18+ and npm. The archived evidence replay and deterministic regressio
 ```bash
 git clone https://github.com/Aditya030207/ci-night-doctor.git
 cd ci-night-doctor
-git switch judge-proof-upgrade
 npm ci --ignore-scripts
 npm test
 npm run test:replay
@@ -71,7 +70,7 @@ npm run test:evidence
 npm run report:archive:check
 ```
 
-The quickstart above uses the pending review branch. The workflow tests use scripted models and real child-process termination. The archived hosted shift and separate restart logs record live Tirion and Omega execution.
+The workflow tests use scripted models and real child-process termination. The archived hosted shift and separate restart logs record live Tirion and Omega execution.
 
 Generate the browsable archive with `npm run report:archive`; open `docs/shift-report.html` locally. Full setup for [local inference](docs/running.md#run-the-shipping-repair-and-shift), [hosted shifts](docs/running.md#run-the-shipping-repair-and-shift), [your own repository](docs/running.md#repair-a-regression-in-your-own-repository), and [exact-draft review](docs/running.md#review-a-repository-repair-draft) is in the running guide.
 
