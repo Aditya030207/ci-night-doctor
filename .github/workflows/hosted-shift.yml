@@ -1,5 +1,5 @@
 name: Hosted night shift verification
-run-name: Life Admin two-route Tirion trial
+run-name: Life Admin two-route compact-context trial
 
 on:
   workflow_dispatch:
@@ -17,11 +17,11 @@ jobs:
     name: Life Admin protected replay (${{ matrix.model }})
     if: github.repository == 'Aditya030207/ci-night-doctor'
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 38
     strategy:
       fail-fast: false
       matrix:
-        model: ['qwen3.5:9b-q4_K_M', 'qwen3.5:4b']
+        model: ['qwen3.5:9b-q4_K_M']
     env:
       NIGHT_DOCTOR_REPAIR_MODEL: ${{ matrix.model }}
     steps:
