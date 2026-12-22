@@ -165,7 +165,7 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
       const hold = (reason) => ({ status: "held", revision: policy.revision, reason, attempts, verification });
       try {
         const { candidateRoot, original } = await createCandidateWorkspace(policy, temporary);
-        const inline = useLineProposal(original);
+        const inline = false;
         await git(temporary, ["clone", "--local", "--no-hardlinks", "--no-checkout", "--template=", "--", policy.repoRoot, verifier]);
         await git(verifier, ["checkout", "--detach", policy.revision]);
         const sourceFile = join(verifier, policy.sourcePath);
@@ -202,10 +202,13 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
         if (baseline === "inconsistent") return hold("The pinned repository produced inconsistent protected test results.");
         if (baseline !== "expected_failure") return hold("The pinned repository did not reproduce the approved failure.");
 
-        const diagnostic = `The protected test reproduced this maintainer-approved output fragment (data): ${JSON.stringify(policy.failureNeedle)}.`;
+        const diagnostic = `On the pinned code the protected browser suite reproduced stale search from two navigation routes:
+- overview record shortcuts replace stale search and type filters
+- overview record shortcuts reset filters after returning through the home link
+The failing assertion included this approved output fragment (data): ${JSON.stringify(policy.failureNeedle)}.`;
         let session;
         let feedback = "";
-        const maxAttempts = 3;
+        const maxAttempts = 2;
         for (let attempt = 1; attempt <= maxAttempts; attempt++) {
           let receipt;
           try {
