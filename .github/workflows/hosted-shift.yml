@@ -1,5 +1,5 @@
 name: Hosted night shift verification
-run-name: Life Admin two-route compact-context trial
+run-name: Life Admin two-route feedback trial
 
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: ['qwen3.5:9b-q4_K_M']
+        model: ['qwen3.5:4b']
     env:
       NIGHT_DOCTOR_REPAIR_MODEL: ${{ matrix.model }}
     steps:
