@@ -25,12 +25,11 @@ function matchesDraft(draft, { repository, head }) {
     draft.base?.repo?.full_name === repository;
 }
 
-function sonarCheckMatches(check, head, sonarProject, pullRequest) {
-  if (check.name !== "SonarCloud Code Analysis" || check.app?.slug !== "sonarqubecloud" ||
-      check.head_sha !== head || check.status !== "completed" || check.conclusion !== "success") return false;
-  const url = URL.parse(check.details_url ?? "");
-  return url?.origin === sonar && url.searchParams.get("id") === sonarProject &&
-    url.searchParams.get("pullRequest") === String(pullRequest);
+function matchingSonarAnalysis(response, { head, pullRequest }, draftUrl) {
+  return response.pullRequests?.find((analysis) =>
+    analysis.key === String(pullRequest) && analysis.url === draftUrl &&
+    analysis.commit?.sha === head && analysis.status?.qualityGateStatus === "OK" &&
+    Number.isFinite(Date.parse(analysis.analysisDate)));
 }
 
 export async function reviewRepositoryDraft(policy) {
@@ -49,16 +48,17 @@ export async function reviewRepositoryDraft(policy) {
   const sonarParams = new URLSearchParams({ projectKey: sonarProject, pullRequest: String(pullRequest) });
   const reportParams = new URLSearchParams({ id: sonarProject, pullRequest: String(pullRequest) });
   const sonarUrl = `${sonar}/dashboard?${reportParams}`;
+  const sonarListUrl = `${sonar}/api/project_pull_requests/list?${new URLSearchParams({ project: sonarProject })}`;
   const hold = (reason) => ({ status: "held", head, reason, draftUrl, sonarUrl });
 
   try {
     const draft = await readEvidence(draftApi);
     if (!matchesDraft(draft, policy)) return hold("The approved revision is no longer the head of this open draft.");
-    const [commit, source, workflowRuns, checks, gate] = await Promise.all([
+    const [commit, source, workflowRuns, sonarAnalyses, gate] = await Promise.all([
       readEvidence(`${api}/commits/${head}`),
       readEvidence(`${api}/contents/${sourcePath}?ref=${head}`),
       readEvidence(`${api}/actions/workflows/${workflow}/runs?event=pull_request&head_sha=${head}&per_page=1`),
-      readEvidence(`${api}/commits/${head}/check-runs?filter=latest&per_page=100`),
+      readEvidence(sonarListUrl),
       readEvidence(`${sonar}/api/qualitygates/project_status?${sonarParams}`),
     ]);
     if (commit.sha !== head || commit.parents?.length !== 1 || commit.parents[0].sha !== baseline ||
@@ -74,13 +74,17 @@ export async function reviewRepositoryDraft(policy) {
         ci.conclusion !== "success" || !Number.isSafeInteger(ci.id) || ci.id < 1) {
       return hold("Full pull request CI has not passed on the approved revision.");
     }
-    const analysisPassed = checks.check_runs?.some((check) => sonarCheckMatches(check, head, sonarProject, pullRequest));
-    if (!analysisPassed || gate.projectStatus?.status !== "OK") {
+    const analysis = matchingSonarAnalysis(sonarAnalyses, policy, draftUrl);
+    if (!analysis || gate.projectStatus?.status !== "OK") {
       return hold("The approved revision has no matching passing SonarQube analysis and quality gate.");
     }
-    const currentDraft = await readEvidence(draftApi);
+    const [currentDraft, currentAnalyses] = await Promise.all([readEvidence(draftApi), readEvidence(sonarListUrl)]);
     if (!matchesDraft(currentDraft, policy) || currentDraft.base?.sha !== draft.base?.sha) {
       return hold("The draft changed while its evidence was collected.");
+    }
+    const currentAnalysis = matchingSonarAnalysis(currentAnalyses, policy, draftUrl);
+    if (currentAnalysis?.analysisDate !== analysis.analysisDate) {
+      return hold("The SonarQube analysis changed while its evidence was collected.");
     }
     return {
       status: "ready_for_review", head, baseline, candidateSha256, draftUrl, sonarUrl,

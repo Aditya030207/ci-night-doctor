@@ -22,16 +22,16 @@ function setEvidence(t, alter = () => {}) {
     head: { sha: policy.head, repo: { full_name: policy.repository } },
     base,
   };
+  const sonar = { pullRequests: [{
+    key: "2", url: "https://github.com/maintainer/target/pull/2",
+    commit: { sha: policy.head }, status: { qualityGateStatus: "OK" }, analysisDate: "2026-12-22T17:16:58Z",
+  }] };
   const evidence = {
     pull: [initial, structuredClone(initial)],
     commit: { sha: policy.head, parents: [{ sha: policy.baseline }], files: [{ filename: policy.sourcePath, status: "modified" }] },
     source: { encoding: "base64", size: source.length, content: source.toString("base64") },
     ci: { workflow_runs: [{ head_sha: policy.head, event: "pull_request", status: "completed", conclusion: "success", id: 7 }] },
-    checks: { check_runs: [{
-      name: "SonarCloud Code Analysis", app: { slug: "sonarqubecloud" },
-      head_sha: policy.head, status: "completed", conclusion: "success",
-      details_url: "https://sonarcloud.io/dashboard?id=maintainer_target&pullRequest=2",
-    }] },
+    sonar: [sonar, structuredClone(sonar)],
     gate: { projectStatus: { status: "OK" } },
   };
   alter(evidence);
@@ -40,12 +40,13 @@ function setEvidence(t, alter = () => {}) {
     [`${root}/commits/${policy.head}`, evidence.commit],
     [`${root}/contents/${policy.sourcePath}`, evidence.source],
     [`${root}/actions/workflows/ci.yml/runs`, evidence.ci],
-    [`${root}/commits/${policy.head}/check-runs`, evidence.checks],
     ["/api/qualitygates/project_status", evidence.gate],
   ]);
   t.mock.method(globalThis, "fetch", async (input) => {
     const path = new URL(input).pathname;
-    return Response.json(path === `${root}/pulls/2` ? evidence.pull.shift() : routes.get(path));
+    if (path === `${root}/pulls/2`) return Response.json(evidence.pull.shift());
+    if (path === "/api/project_pull_requests/list") return Response.json(evidence.sonar.shift());
+    return Response.json(routes.get(path));
   });
 }
 
@@ -61,8 +62,10 @@ const rejectionCases = [
   ["a changed protected file", (e) => e.commit.files.push({ filename: "tests/protected.test.mjs" }), /only the approved source/],
   ["a modified candidate", (e) => { e.source.content = Buffer.from("different").toString("base64"); }, /differs from the verified candidate/],
   ["stale pull request CI", (e) => { e.ci.workflow_runs[0].head_sha = policy.baseline; }, /Full pull request CI/],
-  ["SonarQube from another PR", (e) => { e.checks.check_runs[0].details_url += "0"; }, /SonarQube/],
+  ["SonarQube from another PR", (e) => { e.sonar[0].pullRequests[0].url += "0"; }, /SonarQube/],
+  ["a stale SonarQube scan", (e) => { e.sonar[0].pullRequests[0].commit.sha = policy.baseline; }, /SonarQube/],
   ["a failing SonarQube gate", (e) => { e.gate.projectStatus.status = "ERROR"; }, /SonarQube/],
+  ["a new SonarQube scan during review", (e) => { e.sonar[1].pullRequests[0].analysisDate = "2026-12-22T17:20:00Z"; }, /SonarQube analysis changed/],
   ["a draft that closes mid-review", (e) => { e.pull[1].state = "closed"; }, /changed while its evidence/],
 ];
 
