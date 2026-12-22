@@ -30,7 +30,10 @@ function setEvidence(t, alter = () => {}) {
     pull: [initial, structuredClone(initial)],
     commit: { sha: policy.head, parents: [{ sha: policy.baseline }], files: [{ filename: policy.sourcePath, status: "modified" }] },
     source: { encoding: "base64", size: source.length, content: source.toString("base64") },
-    ci: { workflow_runs: [{ head_sha: policy.head, event: "pull_request", status: "completed", conclusion: "success", id: 7 }] },
+    ci: { workflow_runs: [{
+      head_sha: policy.head, event: "pull_request", status: "completed", conclusion: "success", id: 7,
+      pull_requests: [{ number: policy.pullRequest, head: { sha: policy.head }, base: { sha: base.sha } }],
+    }] },
     sonar: [sonar, structuredClone(sonar)],
     gate: { projectStatus: { status: "OK" } },
   };
@@ -62,6 +65,8 @@ const rejectionCases = [
   ["a changed protected file", (e) => e.commit.files.push({ filename: "tests/protected.test.mjs" }), /only the approved source/],
   ["a modified candidate", (e) => { e.source.content = Buffer.from("different").toString("base64"); }, /differs from the verified candidate/],
   ["stale pull request CI", (e) => { e.ci.workflow_runs[0].head_sha = policy.baseline; }, /Full pull request CI/],
+  ["CI from another PR with the same head", (e) => { e.ci.workflow_runs[0].pull_requests[0].number = 3; }, /Full pull request CI/],
+  ["CI for an older target revision", (e) => { e.ci.workflow_runs[0].pull_requests[0].base.sha = policy.baseline; }, /Full pull request CI/],
   ["SonarQube from another PR", (e) => { e.sonar[0].pullRequests[0].url += "0"; }, /SonarQube/],
   ["a stale SonarQube scan", (e) => { e.sonar[0].pullRequests[0].commit.sha = policy.baseline; }, /SonarQube/],
   ["a failing SonarQube gate", (e) => { e.gate.projectStatus.status = "ERROR"; }, /SonarQube/],

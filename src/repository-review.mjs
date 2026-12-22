@@ -25,6 +25,13 @@ function matchesDraft(draft, { repository, head }) {
     draft.base?.repo?.full_name === repository;
 }
 
+function matchingCiRun(ci, { head, pullRequest }, targetRevision) {
+  return ci?.head_sha === head && ci.event === "pull_request" && ci.status === "completed" &&
+    ci.conclusion === "success" && Number.isSafeInteger(ci.id) && ci.id > 0 &&
+    ci.pull_requests?.some((pull) =>
+      pull.number === pullRequest && pull.head?.sha === head && pull.base?.sha === targetRevision);
+}
+
 function matchingSonarAnalysis(response, { head, pullRequest }, draftUrl) {
   return response.pullRequests?.find((analysis) =>
     analysis.key === String(pullRequest) && analysis.url === draftUrl &&
@@ -70,8 +77,7 @@ export async function reviewRepositoryDraft(policy) {
       return hold("The source at the draft head differs from the verified candidate.");
     }
     const ci = workflowRuns.workflow_runs?.[0];
-    if (ci?.head_sha !== head || ci.event !== "pull_request" || ci.status !== "completed" ||
-        ci.conclusion !== "success" || !Number.isSafeInteger(ci.id) || ci.id < 1) {
+    if (!matchingCiRun(ci, policy, draft.base?.sha)) {
       return hold("Full pull request CI has not passed on the approved revision.");
     }
     const analysis = matchingSonarAnalysis(sonarAnalyses, policy, draftUrl);
