@@ -28,3 +28,7 @@ The earlier [independent repair draft](https://github.com/Aditya030207/life-admi
 A separate browser check returned to Overview through the Life Admin brand link. The first new variant and the earlier draft both retained the previous search through that route. The three replay passes cover the original protected sidebar workflow. The generated variants remain local.
 
 The Life Admin repair drafts are open. The later [home-link repair](https://github.com/Aditya030207/life-admin-dashboard/pull/3) is a direct code fix with separate regression tests and CI. The autonomous repair evidence above covers the original sidebar case.
+
+## Independent two-route repair
+
+A fresh Tirion repair then handled both Overview routes from the original short report and protected test feedback. It changed only the approved source file. Omega verified three failing baseline runs and three passing candidate runs. On the same commit, the full Life Admin CI workflow passed and SonarQube measured 100% coverage on the new code. [Draft repair](https://github.com/Aditya030207/life-admin-dashboard/pull/4) · [Full CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51129059109) · [SonarQube gate](https://sonarcloud.io/dashboard?id=Aditya030207_life-admin-dashboard&pullRequest=4) · [Browser coverage run](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51131839881)
