@@ -15,6 +15,7 @@
     "handover": "node scripts/local-handover.mjs",
     "repair:demo": "node scripts/shipping-repair.mjs",
     "repair:repo": "node scripts/repository-repair.mjs",
+    "review:repo": "node scripts/review-repository-draft.mjs",
     "shift": "node scripts/shift.mjs",
     "shift:mac": "sh scripts/shift-on-mac.sh"
   },

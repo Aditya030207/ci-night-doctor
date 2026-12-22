@@ -98,3 +98,9 @@ The default local repair model is `qwen3.5:4b`. For a larger model on suitable h
 This adapter is for trusted local repositories and npm commands that the maintainer has reviewed. It is a bounded repair proposal workflow. Review the patch, run the project's complete checks, and open a draft for the exact candidate revision before merger. The automatic hosted shipping review and its SonarQube quality gate remain available through the documented shift workflow.
 
 Run `npm run test:repository` to exercise the repository policy, workspace boundaries and protected verification without a paid AI key.
+
+### Review a repository repair draft
+
+Run `npm run review:repo -- /absolute/path/to/review.json` after publishing the verified patch to a draft. The JSON policy contains `repository` (owner/name), `pullRequest` (number), `baseline` (the tested commit), `head` (the draft commit), `sourcePath`, `candidateSha256` (from the repair receipt), `workflow` (the full CI workflow filename), and `sonarProject` (the bound SonarQube Cloud project key). The command uses public GitHub and SonarQube evidence. Set `NIGHT_SHIFT_GITHUB_TOKEN` to a GitHub read token if the public API quota is insufficient.
+
+The draft must be a single source-only commit on the tested revision. The reviewer checks the source digest and requires full pull request CI plus the bound SonarQube gate on that exact commit. If evidence is stale, incomplete, or changes during the review, the receipt says what is on hold. A successful review receipt links the commit's checks for the maintainer.
