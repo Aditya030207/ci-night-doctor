@@ -86,6 +86,11 @@ export function recordProgress(stateDir, event) {
   });
 }
 
+async function reviewFromCheckpoint(checkpoint, refresh) {
+  const { repair, review } = checkpoint?.state.nodes ?? {};
+  return refresh && repair?.content?.status === "verified" ? refresh() : review?.content;
+}
+
 export async function runLocalCase({
   observation,
   caseId,
@@ -132,6 +137,8 @@ export async function runLocalCase({
         ? "Run Tirion and protected checks for a maintainer-approved repository revision."
         : "Run Tirion and protected checks for the controlled shipping fixture.",
       inputSchema: {},
+      // Each attempt uses a fresh scratch directory and returns evidence without publishing.
+      annotations: { idempotent: true },
       execute: repair.run,
     }));
     repairSteps.push(toolStep("repair", repairRepository ? "repair_repository" : "repair_shipping", { arguments: {} }));
@@ -141,6 +148,7 @@ export async function runLocalCase({
       name: "review_shipping",
       description: "Read GitHub and SonarQube evidence for the existing demo draft.",
       inputSchema: { repairStatus: "string" },
+      annotations: { readOnly: true },
       execute: ({ repairStatus }) => repairStatus === "verified"
         ? reviewShipping()
         : { status: "held", reason: "The local candidate must pass verification before draft review." },
@@ -173,7 +181,7 @@ export async function runLocalCase({
       reused: true,
       output: saved.checkpoint.state.nodes.result,
       repair: saved.checkpoint.state.nodes.repair?.content,
-      review: saved.checkpoint.state.nodes.review?.content,
+      review: await reviewFromCheckpoint(saved.checkpoint, reviewShipping),
     };
   }
 
@@ -215,10 +223,11 @@ export async function runLocalCase({
     throw new Error(failed?.error || `Omega workflow returned ${result.status}.`);
   }
   const lastCheckpoint = result.checkpoints.at(-1);
+  const refreshReview = saved?.checkpoint.completedNodeIds.includes("review") ? reviewShipping : undefined;
   return {
     ...result,
     repair: lastCheckpoint?.state.nodes.repair?.content,
-    review: lastCheckpoint?.state.nodes.review?.content,
+    review: await reviewFromCheckpoint(lastCheckpoint, refreshReview),
   };
 }
 

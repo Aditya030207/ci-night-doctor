@@ -37,3 +37,4 @@ jobs:
           NIGHT_SHIFT_SOURCE: sample/src/quote.mjs
       - run: npm run test:workflow
       - run: npm run test:repository
+      - run: npm run test:evidence

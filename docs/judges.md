@@ -2,7 +2,7 @@
 
 CI Night Doctor reproduces a shipping regression, hands the repair to Tirion, and gives the maintainer a draft backed by protected tests and exact-revision checks. At the free-shipping minimum of $50.00, the broken version charged $4.99. The repaired version charged $0.00 and passed all five shipping tests.
 
-[Watch the 94-second demo](https://github.com/Aditya030207/ci-night-doctor/releases/download/night-shift-demo/night-shift-demo.mp4)
+[Watch the 88-second submitted demo](https://youtu.be/TnvFhlSmo3o)
 
 ## Evidence from the hosted shift
 
@@ -13,6 +13,8 @@ CI Night Doctor reproduces a shipping regression, hands the repair to Tirion, an
 
 The hosted log preserves original event timestamps and selected verification fields. It excludes raw model output and local runtime paths. The separate restart log records the actual termination and recovery.
 
+Run `node scripts/verify-submission-evidence.mjs` to check the archived logs locally. It checks the recorded duration, review sequence, runner handoff, final check results, and restart counts. The original Actions and SonarQube links above provide the live records.
+
 ## Reproduce the protected checks
 
 From a fresh checkout, use Node.js 22.18 or later.
@@ -22,9 +24,17 @@ npm ci --ignore-scripts
 npm test
 npm run test:replay
 npm run test:workflow
+npm run test:repository
+npm run test:evidence
 ```
 
-The shipping replay checks that the broken revision fails at the expected boundary and the repaired revision passes. The workflow replay starts and terminates a real child process and verifies that Omega resumes the unfinished step. The repeatable test uses a scripted model. The separate live restart and hosted run above used Tirion and the local Ollama model.
+The shipping replay checks that the broken revision fails at the expected boundary and the repaired revision passes. The workflow suite kills a real child process after triage and again during a separate repair attempt. It checks that Omega reruns the interrupted repair and reuses completed triage. These repeatable tests use a scripted model. The separate live restart and hosted run above used Tirion and the local Ollama model.
+
+## Evidence on a second repository
+
+The protected browser test in Life Admin Dashboard failed on the pinned original revision. In a separate live trial, Omega gave Tirion a short bug description, approved source and the reproduced assertion. Tirion generated a bounded patch. Both the push and pull request verified that exact patch through lint, build, unit and browser checks. [Original failed CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/50603296674) · [Tirion repair draft](https://github.com/Aditya030207/life-admin-dashboard/pull/2) · [Passing pull request CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/50871498424)
+
+A later home-link test caught a navigation path outside the original repair's coverage. The standalone app draft includes the separately implemented fix for both routes. [Repair scope and replay results](repair-follow-up.md) · [Home-link follow-up](https://github.com/Aditya030207/life-admin-dashboard/pull/3)
 
 ## Run the hosted crew
 

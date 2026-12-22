@@ -11,6 +11,7 @@
     "test:replay": "node --test scripts/shipping-replay.test.mjs",
     "test:workflow": "node --test scripts/workflow-replay.test.mjs",
     "test:repository": "node --test scripts/repository-*.test.mjs",
+    "test:evidence": "node --test scripts/submission-evidence.test.mjs",
     "handover": "node scripts/local-handover.mjs",
     "repair:demo": "node scripts/shipping-repair.mjs",
     "repair:repo": "node scripts/repository-repair.mjs",

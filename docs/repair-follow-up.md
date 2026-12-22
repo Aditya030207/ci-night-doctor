@@ -27,4 +27,4 @@ The earlier [independent repair draft](https://github.com/Aditya030207/life-admi
 
 A separate browser check returned to Overview through the Life Admin brand link. The first new variant and the earlier draft both retained the previous search through that route. The three replay passes cover the original protected sidebar workflow. The generated variants remain local.
 
-The Life Admin repair remains unmerged. The hackathon entry remains pending.
+The Life Admin repair drafts are open. The later [home-link repair](https://github.com/Aditya030207/life-admin-dashboard/pull/3) is a direct code fix with separate regression tests and CI. The autonomous repair evidence above covers the original sidebar case.
