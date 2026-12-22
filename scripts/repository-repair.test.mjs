@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { loadRepairPolicy } from "../src/repository-policy.mjs";
 import { prepareRepositoryRepair } from "../src/repository-repair.mjs";
 
-async function fixture(t, { largeSource = false } = {}) {
+async function fixture(t, { largeSource = false, testSource } = {}) {
   const root = await realpath(await mkdtemp(join(tmpdir(), "repository-repair-test-")));
   t.after(() => rm(root, { recursive: true, force: true }));
   const repoRoot = join(root, "repo");
@@ -24,7 +24,7 @@ async function fixture(t, { largeSource = false } = {}) {
   const original = "export const fee = () => 99;\n" + (largeSource ? `// ${"source context ".repeat(1300)}\n` : "");
   await writeFile(join(repoRoot, sourcePath), original);
   const protectedPath = "tests/quote.test.js";
-  const protectedTest = 'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { fee } from "../src/quote.js";\nconsole.log("Unapproved fixture log text");\ntest("fee", () => assert.equal(fee(), 0));\n';
+  const protectedTest = testSource ?? 'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { fee } from "../src/quote.js";\nconsole.log("Unapproved fixture log text");\ntest("fee", () => assert.equal(fee(), 0));\n';
   await writeFile(join(repoRoot, protectedPath), protectedTest);
   const git = (...args) => execFileSync("git", args, { cwd: repoRoot, encoding: "utf8" });
   git("init", "--quiet", "--template=");
@@ -53,6 +53,25 @@ function editor(source) {
   };
 }
 
+function changingResultTest(unstableFee, firstResult, laterResult) {
+  return `import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fee } from "../src/quote.js";
+
+test("fee", () => {
+  let actual = fee();
+  if (actual === ${unstableFee}) {
+    const marker = join(process.env.TMPDIR, "protected-trial");
+    actual = existsSync(marker) ? ${laterResult} : ${firstResult};
+    writeFileSync(marker, "tested");
+  }
+  assert.equal(actual, 0);
+});
+`;
+}
+
 test("a confirmed failure becomes a verified patch without editing the checkout", async (t) => {
   const f = await fixture(t);
   const policy = await f.load();
@@ -60,9 +79,37 @@ test("a confirmed failure becomes a verified patch without editing the checkout"
   const result = await worker.run();
   assert.equal(result.status, "verified", result.reason);
   assert.equal(result.revision, policy.revision);
+  assert.deepEqual(result.verification, {
+    baseline: Array(3).fill("expected_failure"),
+    candidate: Array(3).fill("passed"),
+  });
   assert.match(result.patch, /\+export const fee = \(\) => 0;/);
   assert.equal(await readFile(join(f.repoRoot, policy.sourcePath), "utf8"), f.original);
   assert.equal(await readFile(join(f.repoRoot, policy.protectedPaths[0]), "utf8"), f.protectedTest);
+});
+
+test("mixed baseline results hold the case before Tirion starts", async (t) => {
+  const f = await fixture(t, { testSource: changingResultTest(99, 99, 0) });
+  const policy = await f.load();
+  let edits = 0;
+  const worker = await prepareRepositoryRepair(policy, { edit: () => { edits++; } });
+  const result = await worker.run();
+  assert.equal(result.status, "held");
+  assert.match(result.reason, /inconsistent protected test results/);
+  assert.equal(edits, 0);
+  assert.deepEqual(result.verification, { baseline: ["expected_failure", "passed"], candidate: [] });
+  assert.equal(result.patch, undefined);
+});
+
+test("a candidate that passes once and fails on replay yields no patch", async (t) => {
+  const f = await fixture(t, { testSource: changingResultTest(0, 0, 99) });
+  const policy = await f.load();
+  const worker = await prepareRepositoryRepair(policy, { edit: editor("export const fee = () => 0;\n") });
+  const result = await worker.run();
+  assert.equal(result.status, "held");
+  assert.match(result.reason, /inconsistent protected test results/);
+  assert.deepEqual(result.verification.candidate, ["passed", "expected_failure"]);
+  assert.equal(result.patch, undefined);
 });
 
 test("a failure without its expected evidence stops before the editor", async (t) => {

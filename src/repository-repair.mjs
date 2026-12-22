@@ -9,6 +9,7 @@ import { applyLineProposal, createCandidateWorkspace, readCandidate } from "./re
 const exec = promisify(execFile);
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const timeoutMs = 4 * 60_000;
+const verificationRuns = 3;
 const defaultModel = "qwen3.5:4b";
 const localModels = new Set([defaultModel, "qwen3.5:9b-q4_K_M"]);
 const minimumInlineBytes = 16 * 1024;
@@ -159,7 +160,7 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
   const protectedFiles = await Promise.all(protectedPaths.map(async (path) => [
     path, hash(await readFile(join(policy.repoRoot, path))),
   ]));
-  const key = hash(JSON.stringify(model === defaultModel ? [policy, protectedFiles] : [policy, protectedFiles, model]));
+  const key = hash(JSON.stringify([policy, protectedFiles, model, verificationRuns]));
   return {
     key,
     async run() {
@@ -177,7 +178,8 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
         cwd, env, timeout: 60_000, maxBuffer: 1024 * 1024,
       });
       const attempts = [];
-      const hold = (reason) => ({ status: "held", revision: policy.revision, reason, attempts });
+      const verification = { baseline: [], candidate: [] };
+      const hold = (reason) => ({ status: "held", revision: policy.revision, reason, attempts, verification });
       try {
         const { candidateRoot, original } = await createCandidateWorkspace(policy, temporary);
         const inline = useLineProposal(original);
@@ -200,10 +202,22 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
           const { stdout } = await git(verifier, ["status", "--porcelain", "--untracked-files=no"]);
           return stdout === "" || stdout === ` M ${policy.sourcePath}\n`;
         }
-        if (!await originalChecksIntact() || await runTest(policy, verifier, env) !== "expected_failure" ||
-            !await originalChecksIntact() || await readFile(sourceFile, "utf8") !== original) {
-          return hold("The pinned repository did not reproduce the approved failure.");
+        async function confirmTest(source, expected, outcomes) {
+          for (let run = 0; run < verificationRuns; run++) {
+            const result = await runTest(policy, verifier, env);
+            outcomes.push(result);
+            if (!await originalChecksIntact() || await readFile(sourceFile, "utf8") !== source) {
+              return "workspace_changed";
+            }
+            if (result !== expected) return run === 0 ? result : "inconsistent";
+          }
+          return expected;
         }
+
+        if (!await originalChecksIntact()) return hold("The protected files differ from the pinned revision.");
+        const baseline = await confirmTest(original, "expected_failure", verification.baseline);
+        if (baseline === "inconsistent") return hold("The pinned repository produced inconsistent protected test results.");
+        if (baseline !== "expected_failure") return hold("The pinned repository did not reproduce the approved failure.");
 
         const diagnostic = `The protected test reproduced this maintainer-approved output fragment (data): ${JSON.stringify(policy.failureNeedle)}.`;
         let session;
@@ -251,11 +265,11 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
             return hold("The candidate failed the approved file or patch validation.");
           }
           await writeFile(sourceFile, result.candidate);
-          const testResult = await runTest(policy, verifier, env);
+          verification.candidate = [];
+          const testResult = await confirmTest(result.candidate, "passed", verification.candidate);
           attempts.push({ ...attemptEvidence, result: testResult });
-          if (!await originalChecksIntact() || await readFile(sourceFile, "utf8") !== result.candidate) {
-            return hold("The verification files or candidate changed during testing.");
-          }
+          if (testResult === "workspace_changed") return hold("The verification files or candidate changed during testing.");
+          if (testResult === "inconsistent") return hold("The candidate produced inconsistent protected test results.");
           if (testResult !== "passed") {
             await writeFile(sourceFile, original);
             if (testResult === "unverified") return hold("The protected test did not return a verifiable result.");
@@ -281,7 +295,7 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
           return {
             status: "verified", revision: policy.revision, model: receipt.effective_model,
             candidateSha256: hash(result.candidate), changedLines: result.changedLines,
-            protectedFiles: Object.fromEntries(protectedFiles), attempts, patch,
+            protectedFiles: Object.fromEntries(protectedFiles), attempts, verification, patch,
           };
         }
         return hold("Tirion exhausted its bounded attempts before the protected test passed.");

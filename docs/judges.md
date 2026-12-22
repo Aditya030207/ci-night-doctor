@@ -36,6 +36,10 @@ The protected browser test in Life Admin Dashboard failed on the pinned original
 
 A later home-link test caught a navigation path outside the original repair's coverage. The standalone app draft includes the separately implemented fix for both routes. [Repair scope and replay results](repair-follow-up.md) · [Home-link follow-up](https://github.com/Aditya030207/life-admin-dashboard/pull/3)
 
+## Repeated verification
+
+The repository adapter stops before editing if the protected failure disappears during replay. It emits a patch only after three passing results for the same candidate and keeps the outcome sequence in the receipt. Regression tests cover an inconsistent baseline and a candidate that passes once before failing. Repeated verification was inspired by [Flaky Hunter](https://github.com/Bharath-970/flaky-hunter) and [TestTrust](https://github.com/Kunal-deadlock/TestTrust).
+
 ## Run the hosted crew
 
 In the project repository, a maintainer can dispatch pilot mode for a short run or full mode for a six-hour shift. The workflow checks this repository and its public repair draft. [Hosted workflow](https://github.com/Aditya030207/ci-night-doctor/actions/workflows/hosted-shift.yml) · [Local tool setup](../README.md#run-the-shipping-repair-and-shift)
