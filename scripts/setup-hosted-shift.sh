@@ -26,7 +26,7 @@ export PATH="$root/bin:$PATH"
 tirion doctor --linux-sandbox
 
 export OLLAMA_HOST=127.0.0.1:11434 OLLAMA_MODELS="$root/models"
-export OLLAMA_CONTEXT_LENGTH=32768 OLLAMA_NO_CLOUD=1 OLLAMA_KEEP_ALIVE=20m OLLAMA_NUM_PARALLEL=1
+export OLLAMA_CONTEXT_LENGTH=32768 OLLAMA_NO_CLOUD=1 OLLAMA_KEEP_ALIVE=20m OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_LOADED_MODELS=1
 nohup ollama serve > "$root/ollama.log" 2>&1 < /dev/null &
 server=$!
 for attempt in $(seq 1 30); do
@@ -36,6 +36,9 @@ for attempt in $(seq 1 30); do
 done
 curl -fsS --max-time 3 http://127.0.0.1:11434/api/tags >/dev/null
 ollama pull qwen3.5:4b
+if [[ "${NIGHT_DOCTOR_REPAIR_MODEL:-qwen3.5:4b}" == qwen3.5:9b-q4_K_M ]]; then
+  ollama pull qwen3.5:9b-q4_K_M
+fi
 curl -fsS --max-time 120 -H 'Content-Type: application/json' \
   --data '{"model":"qwen3.5:4b","stream":false,"options":{"num_ctx":32768}}' \
   http://127.0.0.1:11434/api/generate >/dev/null
