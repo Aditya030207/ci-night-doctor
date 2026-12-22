@@ -6,7 +6,7 @@
 
 **An overnight crew for reproducible CI regressions.** Omega coordinates the work and recovers interrupted steps. Tirion writes a bounded repair. Protected tests and SonarQube determine whether the candidate is ready for human review.
 
-[Watch the submitted demo (1:28)](https://youtu.be/TnvFhlSmo3o) · [Judge quickstart](docs/judges.md) · [Morning Report](docs/morning-report.md) · [Run the crew](docs/running.md)
+[Watch the submitted demo (1:28)](https://youtu.be/TnvFhlSmo3o) · [Judge quickstart](docs/judges.md) · [Interactive Morning Brief](https://aditya030207.github.io/ci-night-doctor/shift-report.html) · [Run the crew](docs/running.md)
 
 [![CI on main](https://github.com/Aditya030207/ci-night-doctor/actions/workflows/sample-ci.yml/badge.svg?branch=main)](https://github.com/Aditya030207/ci-night-doctor/actions/workflows/sample-ci.yml)
 [![SonarQube main quality gate](https://sonarcloud.io/api/project_badges/measure?project=Aditya030207_ci-night-doctor&metric=alert_status)](https://sonarcloud.io/project/overview?id=Aditya030207_ci-night-doctor)
@@ -14,11 +14,11 @@
 
 ## The morning brief
 
-[![Morning brief showing the overnight timeline, 26 completed reviews, five passing protected tests and the 81-second runner transfer](docs/assets/morning-brief.png)](docs/shift-report.html)
+[![Morning brief showing the overnight timeline, 26 completed reviews, five passing protected tests and the 81-second runner transfer](docs/assets/morning-brief.png)](https://aditya030207.github.io/ci-night-doctor/shift-report.html)
 
 The qualifying shift ran for **6 hours 10 minutes** across two GitHub-hosted Linux runners. It repaired one shipping regression and completed 26 scheduled reviews. The Morning Report tells the maintainer what happened and which draft is ready for review. The interactive archive also includes the separate live restart drill and Life Admin repair.
 
-[Open the report HTML](docs/shift-report.html) (save or check out the repository, then open in a browser) · [Original hosted run](https://github.com/Aditya030207/ci-night-doctor/actions/runs/50513321604) · [Timestamped logs](runs/submission/hosted-shift.jsonl)
+[Open the interactive report](https://aditya030207.github.io/ci-night-doctor/shift-report.html) · [Markdown Morning Report](docs/morning-report.md) · [Original hosted run](https://github.com/Aditya030207/ci-night-doctor/actions/runs/50513321604) · [Timestamped logs](runs/submission/hosted-shift.jsonl)
 
 ## Proof, by case
 
