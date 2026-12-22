@@ -2,13 +2,6 @@ name: Hosted night shift verification
 run-name: Hosted night shift (${{ inputs.mode || 'pilot' }})
 
 on:
-  push:
-    branches: [morning-report-handover]
-    paths:
-      - '.github/workflows/hosted-shift.yml'
-      - 'scripts/setup-hosted-shift.sh'
-      - 'scripts/shift.mjs'
-      - 'src/shift-handoff.mjs'
   workflow_dispatch:
     inputs:
       mode:

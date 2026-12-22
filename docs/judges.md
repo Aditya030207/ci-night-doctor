@@ -2,7 +2,7 @@
 
 CI Night Doctor reproduces a shipping regression, hands the repair to Tirion, and gives the maintainer a draft backed by protected tests and exact-revision checks. At the free-shipping minimum of $50.00, the broken version charged $4.99. The repaired version charged $0.00 and passed all five shipping tests.
 
-[Watch the 88-second submitted demo](https://youtu.be/TnvFhlSmo3o)
+[Watch the 88-second submitted demo](https://youtu.be/TnvFhlSmo3o) · [Open the interactive Morning Brief](https://aditya030207.github.io/ci-night-doctor/shift-report.html)
 
 ## Evidence from the hosted shift
 
