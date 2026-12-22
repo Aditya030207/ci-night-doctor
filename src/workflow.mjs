@@ -137,8 +137,8 @@ export async function runLocalCase({
         ? "Run Tirion and protected checks for a maintainer-approved repository revision."
         : "Run Tirion and protected checks for the controlled shipping fixture.",
       inputSchema: {},
-      // Each attempt uses a fresh scratch directory and returns evidence without publishing.
-      annotations: { idempotent: true },
+      // Only the shipping fixture controls all tests. Repository npm scripts can have external effects.
+      ...(!repairRepository && { annotations: { idempotent: true } }),
       execute: repair.run,
     }));
     repairSteps.push(toolStep("repair", repairRepository ? "repair_repository" : "repair_shipping", { arguments: {} }));

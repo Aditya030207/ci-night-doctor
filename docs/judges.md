@@ -28,7 +28,7 @@ npm run test:repository
 npm run test:evidence
 ```
 
-The shipping replay checks that the broken revision fails at the expected boundary and the repaired revision passes. The workflow suite kills a real child process after triage and again during a separate repair attempt. It checks that Omega reruns the interrupted repair and reuses completed triage. These repeatable tests use a scripted model. The separate live restart and hosted run above used Tirion and the local Ollama model.
+The shipping replay checks that the broken revision fails at the expected boundary and the repaired revision passes. The workflow suite kills a real child process after triage and again during a separate repair attempt. It checks that Omega reruns the isolated shipping repair and reuses completed triage. An interrupted repository adapter case stops for maintainer review because its npm scripts can have external effects. These repeatable tests use a scripted model. The separate live restart and hosted run above used Tirion and the local Ollama model.
 
 ## Evidence on a second repository
 

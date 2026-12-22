@@ -70,13 +70,14 @@ function fixtureProvider(dir, { handoverTimeouts = 0 } = {}) {
   };
 }
 
-function repairReplay(dir, { interrupt = false } = {}) {
+function repairReplay(dir, { interrupt = false, repository = false } = {}) {
+  const repairTool = repository ? "repairRepository" : "repairShipping";
   return {
     observation,
     caseId,
     stateRoot: dir,
     provider: fixtureProvider(dir),
-    repairShipping: {
+    [repairTool]: {
       key: "interrupted-repair-fixture",
       async run() {
         appendFileSync(join(dir, attempts), "repair started\n");
@@ -85,15 +86,18 @@ function repairReplay(dir, { interrupt = false } = {}) {
         return { status: "verified", evidence: { candidatePassed: 5 } };
       },
     },
-    reviewShipping() {
-      appendFileSync(join(dir, attempts), "review\n");
-      return { status: "ready_for_review" };
-    },
+    ...(!repository && {
+      reviewShipping() {
+        appendFileSync(join(dir, attempts), "review\n");
+        return { status: "ready_for_review" };
+      },
+    }),
   };
 }
 
-if (process.argv[2] === "--interrupt-repair") {
-  await runLocalCase(repairReplay(process.cwd(), { interrupt: true }));
+if (["--interrupt-repair", "--interrupt-repository-repair"].includes(process.argv[2])) {
+  const repository = process.argv[2] === "--interrupt-repository-repair";
+  await runLocalCase(repairReplay(process.cwd(), { interrupt: true, repository }));
 } else if (process.argv[2] === "--interrupt") {
   const stateDir = process.cwd();
   await runLocalCase({
@@ -182,6 +186,22 @@ if (process.argv[2] === "--interrupt-repair") {
     assert.equal(run.review.status, "ready_for_review");
     assert.equal(readFileSync(join(stateDir, attempts), "utf8"),
       "triage\nrepair started\nrepair started\nrepair verified\nreview\nhandover\n");
+  });
+
+  test("holds an interrupted repository script with unknown side effects", { timeout: 15000 }, async (t) => {
+    const stateDir = mkdtempSync(join(tmpdir(), "night-doctor-interrupted-repository-"));
+    t.after(() => rmSync(stateDir, { recursive: true, force: true }));
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "--interrupt-repository-repair"], {
+      cwd: stateDir,
+      stdio: "inherit",
+    });
+    t.after(() => child.kill());
+    const [code, signal] = await once(child, "exit");
+    assert.equal(code, null);
+    assert.equal(signal, "SIGKILL");
+
+    await assert.rejects(runLocalCase(repairReplay(stateDir, { repository: true })), /external effect is indeterminate/);
+    assert.equal(readFileSync(join(stateDir, attempts), "utf8"), "triage\nrepair started\n");
   });
 
   test("checkpoint storage requires a case name and a real directory", async (t) => {
