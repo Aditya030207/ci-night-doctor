@@ -25,4 +25,6 @@ Three fresh runs using the configured local 9B model reproduced the original fai
 
 The earlier [independent repair draft](https://github.com/Aditya030207/life-admin-dashboard/pull/2) preserves the four-line patch and its original CI evidence.
 
+A separate browser check returned to Overview through the Life Admin brand link. The first new variant and the earlier draft both retained the previous search through that route. The three replay passes cover the original protected sidebar workflow. The generated variants remain local.
+
 The Life Admin repair remains unmerged. The hackathon entry remains pending.
