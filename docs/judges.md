@@ -44,8 +44,8 @@ The repository adapter stops before editing if the protected failure disappears 
 
 ## Review the exact repair commit
 
-The repository adapter's [draft reviewer](../README.md#review-a-repository-repair-draft) matches the published source to the protected repair receipt. It holds a draft if the source, baseline, full GitHub CI run, or SonarQube result is missing or belongs to a different commit. This review step takes inspiration from the linked checks in [Mafia CI's repair proof](https://github.com/prx-my/mdutils-mafia/pull/2) and [Doorknock's morning report](https://github.com/big14way/doorknock/blob/main/runs/night-2026-12-22/morning-report.md).
+The repository adapter's [draft reviewer](running.md#review-a-repository-repair-draft) matches the published source to the protected repair receipt. It holds a draft if the source, baseline, full GitHub CI run, or SonarQube result is missing or belongs to a different commit. This review step takes inspiration from the linked checks in [Mafia CI's repair proof](https://github.com/prx-my/mdutils-mafia/pull/2) and [Doorknock's morning report](https://github.com/big14way/doorknock/blob/main/runs/night-2026-12-22/morning-report.md).
 
 ## Run the hosted crew
 
-In the project repository, a maintainer can dispatch pilot mode for a short run or full mode for a six-hour shift. The workflow checks this repository and its public repair draft. [Hosted workflow](https://github.com/Aditya030207/ci-night-doctor/actions/workflows/hosted-shift.yml) · [Local tool setup](../README.md#run-the-shipping-repair-and-shift)
+In the project repository, a maintainer can dispatch pilot mode for a short run or full mode for a six-hour shift. The workflow checks this repository and its public repair draft. [Hosted workflow](https://github.com/Aditya030207/ci-night-doctor/actions/workflows/hosted-shift.yml) · [Local tool setup](running.md#run-the-shipping-repair-and-shift)

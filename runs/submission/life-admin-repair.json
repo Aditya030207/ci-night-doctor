@@ -1,0 +1,108 @@
+{
+  "recordedAt": "2026-12-22T18:09:24Z",
+  "scope": "Separate real-repository repair trial, after the qualifying shipping shift.",
+  "repair": {
+    "status": "verified",
+    "revision": "1eaf7e8187d0fc437ff8a7c3a0b57abc2a29e170",
+    "model": "gpt-6.2-sol",
+    "candidateSha256": "ca3adf5666a258cea936a10048a70c802c859951a7cf7464d585cf621dbeb3be",
+    "changedLines": 12,
+    "protectedFiles": {
+      "package.json": "5123b2c4557f2b5f98ace97daf815a75a0df4e255f71ee01524c2d39e8c1a20a",
+      "package-lock.json": "5220f52cba3e92565e7fef80b2f70913fc205287487d9bde3ed3a75e70320678",
+      "tests/browser/app.spec.ts": "e6d2f763e1ab06274a9bc5b39ca78d906938c6575645dbaaa6e46a46010ee37b",
+      "playwright.config.ts": "b54beb106f96143aeb98d193012a6f28866afe4c84af067b0f79147853acd3c7",
+      "tests/browser/overview-home-link.spec.ts": "e32e5ee5c3fcad152993deef9a8ca3bc19e3f1a124812431a225ed988f2cc831"
+    },
+    "attempts": [
+      {
+        "attempt": 1,
+        "receipt": "completed",
+        "modelSteps": 5,
+        "deniedTools": 1,
+        "result": "passed"
+      }
+    ],
+    "verification": {
+      "baseline": [
+        "expected_failure",
+        "expected_failure",
+        "expected_failure"
+      ],
+      "candidate": [
+        "passed",
+        "passed",
+        "passed"
+      ]
+    }
+  },
+  "provider": "openai_codex",
+  "observation": "After searching in All records, returning to Overview and opening a record type can hide matching records because the old search is still active. View all records can also keep the previous type filter.",
+  "review": {
+    "status": "ready_for_review",
+    "head": "3508f300e52468dd511faf4e092109bd847f925b",
+    "baseline": "1eaf7e8187d0fc437ff8a7c3a0b57abc2a29e170",
+    "candidateSha256": "ca3adf5666a258cea936a10048a70c802c859951a7cf7464d585cf621dbeb3be",
+    "draftUrl": "https://github.com/Aditya030207/life-admin-dashboard/pull/4",
+    "sonarUrl": "https://sonarcloud.io/dashboard?id=Aditya030207_life-admin-dashboard&pullRequest=4",
+    "ciUrl": "https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51129059109"
+  },
+  "qualityGate": {
+    "status": "OK",
+    "conditions": [
+      {
+        "status": "OK",
+        "metricKey": "new_reliability_rating",
+        "comparator": "GT",
+        "periodIndex": 1,
+        "errorThreshold": "1",
+        "actualValue": "1"
+      },
+      {
+        "status": "OK",
+        "metricKey": "new_security_rating",
+        "comparator": "GT",
+        "periodIndex": 1,
+        "errorThreshold": "1",
+        "actualValue": "1"
+      },
+      {
+        "status": "OK",
+        "metricKey": "new_maintainability_rating",
+        "comparator": "GT",
+        "periodIndex": 1,
+        "errorThreshold": "1",
+        "actualValue": "1"
+      },
+      {
+        "status": "OK",
+        "metricKey": "new_coverage",
+        "comparator": "LT",
+        "periodIndex": 1,
+        "errorThreshold": "80",
+        "actualValue": "100.0"
+      },
+      {
+        "status": "OK",
+        "metricKey": "new_duplicated_lines_density",
+        "comparator": "GT",
+        "periodIndex": 1,
+        "errorThreshold": "3",
+        "actualValue": "0.0"
+      },
+      {
+        "status": "OK",
+        "metricKey": "new_security_hotspots_reviewed",
+        "comparator": "LT",
+        "periodIndex": 1,
+        "errorThreshold": "100",
+        "actualValue": "100.0"
+      }
+    ],
+    "periods": [],
+    "ignoredConditions": false
+  },
+  "ciRun": "https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51129059109",
+  "baselineRun": "https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51119868490",
+  "coverageRun": "https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51131839881"
+}

@@ -12,6 +12,8 @@
     "test:workflow": "node --test scripts/workflow-replay.test.mjs",
     "test:repository": "node --test scripts/repository-*.test.mjs",
     "test:evidence": "node --test scripts/submission-evidence.test.mjs",
+    "report:archive": "node scripts/render-archive-report.mjs",
+    "report:archive:check": "node scripts/render-archive-report.mjs --check",
     "handover": "node scripts/local-handover.mjs",
     "repair:demo": "node scripts/shipping-repair.mjs",
     "repair:repo": "node scripts/repository-repair.mjs",
