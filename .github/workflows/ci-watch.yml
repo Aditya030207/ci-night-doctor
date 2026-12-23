@@ -1,6 +1,12 @@
 name: Approved repository CI watch
 
 on:
+  pull_request:
+    paths:
+      - '.github/ci-watch.json'
+      - '.github/workflows/ci-watch.yml'
+      - 'scripts/watch-ci.mjs'
+      - 'src/ci-watch.mjs'
   schedule:
     - cron: '0 19-23 * * *'
   workflow_dispatch:
@@ -9,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: approved-repository-ci-watch
+  group: approved-repository-ci-watch-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -21,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba803825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
       - name: Collect public CI evidence
