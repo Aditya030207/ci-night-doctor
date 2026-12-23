@@ -307,8 +307,14 @@ console.log(JSON.stringify({
   ]);
 });
 
-test("an invalid line range retries the read-only Tirion proposal against the unchanged approved source", async (t) => {
-  const f = await fixture(t, { largeSource: true });
+test("an invalid line range retries the read-only Tirion proposal on an opted-in small source", async (t) => {
+  const previousProposals = process.env.NIGHT_DOCTOR_LINE_PROPOSALS;
+  process.env.NIGHT_DOCTOR_LINE_PROPOSALS = "1";
+  t.after(() => {
+    if (previousProposals === undefined) delete process.env.NIGHT_DOCTOR_LINE_PROPOSALS;
+    else process.env.NIGHT_DOCTOR_LINE_PROPOSALS = previousProposals;
+  });
+  const f = await fixture(t);
   const policy = await f.load();
   const binary = join(f.repoRoot, "..", "tirion-inline-fixture.mjs");
   await writeFile(binary, `#!/usr/bin/env node
@@ -329,7 +335,7 @@ assert.equal(flag("--mode"), "ask");
 assert.equal(flag("--deny-tool"), "*");
 assert.equal(flag("--shell-sandbox"), "required");
 assert.equal(flag("--max-model-requests"), "4");
-assert.equal(process.env.OLLAMA_NUM_CTX, "65536");
+assert.equal(process.env.OLLAMA_NUM_CTX, "32768");
 assert.equal(process.env.TIRION_TOOL_CHOICE, "none");
 const marker = join(process.env.TIRION_HOME, "attempt");
 const second = existsSync(marker);

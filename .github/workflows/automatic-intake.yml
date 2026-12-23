@@ -30,6 +30,7 @@ jobs:
       - run: node scripts/automatic-repair.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          NIGHT_DOCTOR_LINE_PROPOSALS: "1"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
