@@ -5,7 +5,7 @@ import { setTimeout } from "node:timers/promises";
 import { execFileSync } from "node:child_process";
 const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, "utf8"));
 const { draft, revision, digest } = event.inputs;
-assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(), revision);
+assert.equal(execFileSync("/usr/bin/git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(), revision);
 assert.match(revision, /^[a-f0-9]{40}$/);
 assert.match(digest, /^[a-f0-9]{64}$/);
 assert.match(draft, /^[1-9][0-9]*$/);

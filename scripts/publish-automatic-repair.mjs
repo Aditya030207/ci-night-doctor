@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFile, writeFile, appendFile } from "node:fs/promises";
 import { promisify } from "node:util";
@@ -8,7 +8,6 @@ const api = async (path, body) => {
   const args = ["api", path];
   if (body) args.push("--method", "POST", "--input", "-");
   const child = await new Promise((resolve, reject) => {
-    import("node:child_process").then(({ spawn }) => {
       const proc = spawn("gh", args, { stdio: ["pipe", "pipe", "pipe"] });
       let stdout = "", stderr = "";
       proc.stdout.on("data", data => stdout += data);
@@ -16,7 +15,6 @@ const api = async (path, body) => {
       proc.on("error", reject);
       proc.on("close", code => code === 0 ? resolve(stdout) : reject(new Error(stderr.slice(0, 240))));
       proc.stdin.end(body ? JSON.stringify(body) : undefined);
-    });
   });
   return JSON.parse(child);
 };

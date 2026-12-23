@@ -4,14 +4,15 @@ on:
     workflows: [Sample CI]
     types: [completed]
   workflow_dispatch:
-permissions:
-  contents: read
-  actions: read
+permissions: {}
 concurrency:
   group: automatic-approved-shipping-repair
   cancel-in-progress: false
 jobs:
   repair:
+    permissions:
+      contents: read
+      actions: read
     if: github.repository == 'Aditya030207/ci-night-doctor' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'nightshift-case/automatic-repair' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-22.04
     timeout-minutes: 55
@@ -36,6 +37,7 @@ jobs:
           path: automatic-result/
           retention-days: 14
   publish:
+    if: github.repository == 'Aditya030207/ci-night-doctor' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.head_repository.full_name == github.repository)
     needs: repair
     runs-on: ubuntu-latest
     timeout-minutes: 5
