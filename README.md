@@ -6,7 +6,7 @@
 
 **An overnight crew for reproducible CI regressions.** Omega coordinates the work and recovers interrupted steps. Tirion writes a bounded repair. Protected tests and SonarQube determine whether the candidate is ready for human review.
 
-[Watch the submitted demo (2:45)](https://youtu.be/dWl2fzdSYOo) · [Judge quickstart](docs/judges.md) · [Interactive Morning Brief](https://aditya030207.github.io/ci-night-doctor/shift-report.html) · [Run the crew](docs/running.md)
+[Watch the submitted demo (2:59.8)](https://youtu.be/-cWBHfImBEA) · [Judge quickstart](docs/judges.md) · [Interactive Morning Brief](https://aditya030207.github.io/ci-night-doctor/shift-report.html) · [Run the crew](docs/running.md)
 
 [![CI on main](https://github.com/Aditya030207/ci-night-doctor/actions/workflows/sample-ci.yml/badge.svg?branch=main)](https://github.com/Aditya030207/ci-night-doctor/actions/workflows/sample-ci.yml)
 [![SonarQube main quality gate](https://sonarcloud.io/api/project_badges/measure?project=Aditya030207_ci-night-doctor&metric=alert_status)](https://sonarcloud.io/project/overview?id=Aditya030207_ci-night-doctor)
@@ -83,7 +83,7 @@ Generate the browsable archive with `npm run report:archive`; open `docs/shift-r
 | Omega | [6-hour log](runs/submission/hosted-shift.jsonl), [restart evidence](runs/submission/restart.jsonl), [workflow tests](scripts/workflow-replay.test.mjs) |
 | Tools working together | [Exact revision reviewer](src/repository-review.mjs), [protected repair worker](src/repository-repair.mjs) |
 | Real-world trust | [Failed attempts and fixes](docs/repair-follow-up.md), [security policy](SECURITY.md) |
-| Demo | [Submitted demo (2:45)](https://youtu.be/dWl2fzdSYOo) and [judge quickstart](docs/judges.md) |
+| Demo | [Submitted demo (2:59.8)](https://youtu.be/-cWBHfImBEA) and [judge quickstart](docs/judges.md) |
 
 ## What went wrong and what remains
 
