@@ -335,7 +335,7 @@ assert.equal(flag("--mode"), "ask");
 assert.equal(flag("--deny-tool"), "*");
 assert.equal(flag("--shell-sandbox"), "required");
 assert.equal(flag("--max-model-requests"), "4");
-assert.equal(process.env.OLLAMA_NUM_CTX, "65536");
+assert.equal(process.env.OLLAMA_NUM_CTX, "32768");
 assert.equal(process.env.TIRION_TOOL_CHOICE, "none");
 const marker = join(process.env.TIRION_HOME, "attempt");
 const second = existsSync(marker);
