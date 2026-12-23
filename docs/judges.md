@@ -38,6 +38,20 @@ A later home-link test caught a navigation path outside the original repair's co
 
 A fresh Tirion repair then handled both Overview routes from the original short report and protected test feedback. It changed only the approved source file. Omega verified three failing baseline runs and three passing candidate runs. On the same commit, the full Life Admin CI workflow passed and SonarQube measured 100% coverage on the new code. [Draft repair](https://github.com/Aditya030207/life-admin-dashboard/pull/4) · [Full CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51129059109) · [SonarQube gate](https://sonarcloud.io/dashboard?id=Aditya030207_life-admin-dashboard&pullRequest=4) · [Browser coverage run](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51131839881)
 
+## Fresh failure repaired · 23 December 2026
+
+**Ready for human review:** [draft #21](https://github.com/Aditya030207/ci-night-doctor/pull/21), candidate `7a6d90e28d89220f15948a6b2a33f5aa19e8e7c8`.
+
+- A new approved-branch push changed the shipping threshold from 5000 to 5002 cents. [Its failed CI](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51285157399) triggered automatic intake.
+- The first event-triggered repair held on a Tirion editing timeout and published no draft. A later retry held on the moving trusted baseline. After those fixes, [manual retry 51292200784](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51292200784) completed the repair and published the source-only draft.
+- Tirion's first line proposal was rejected for format; its second proposal passed. The unchanged protected checks reproduced the failure three times and passed three times on the candidate.
+- [Full candidate CI and exact-revision verification](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51293126534) passed. [SonarQube gate: OK](https://sonarcloud.io/dashboard?id=Aditya030207_ci-night-doctor&pullRequest=21) on that same head.
+- Verified source SHA-256: `df3e08d61803031861a860b479292740115b978919af65bed6e2669308d65ace`. GitHub attributes both author and committer to `Aditya030207`.
+
+[Structured evidence](../runs/submission/automatic-repair.json) · [Workflow-generated Morning Report](../runs/submission/automatic-morning-report.md). The draft remains unmerged. This repair is a separate event-intake trial from the historical qualifying shift below.
+
+The [new six-hour run](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51280610993) was still monitoring its first window at this snapshot. Its initial shipping attempt held on a Tirion timeout; the Life Admin year-zero candidate passed three protected replays (source digest `8fa27dd404ada8242c2b9eded70e428c961b5b6f6950cffe5c37c2fd7f6e54e4`). These are intermediate results, not a completed six-hour result or exact-head approval of that Life Admin candidate.
+
 ## Repeated verification
 
 The repository adapter stops before editing if the protected failure disappears during replay. It emits a patch only after three passing results for the same candidate and keeps the outcome sequence in the receipt. Regression tests cover an inconsistent baseline and a candidate that passes once before failing. Repeated verification was inspired by [Flaky Hunter](https://github.com/Bharath-970/flaky-hunter) and [TestTrust](https://github.com/Kunal-deadlock/TestTrust).

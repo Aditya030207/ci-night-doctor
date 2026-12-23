@@ -1,0 +1,101 @@
+{
+  "recordedAt": "2026-12-23T09:03:33Z",
+  "repair": {
+    "status": "verified",
+    "observed": {
+      "repository": "Aditya030207/ci-night-doctor",
+      "workflow": "sample-ci.yml",
+      "branch": "nightshift-case/automatic-repair",
+      "revision": "7a8315d78fbb11c7f99348a9e2141a0ad7acfc93",
+      "runUrl": "https://github.com/Aditya030207/ci-night-doctor/actions/runs/51285157399",
+      "status": "queued",
+      "caseId": "watch-781ddf1da6e3af6d54645ff68ebccc60bc1aa91c70c1da63"
+    },
+    "repair": {
+      "status": "verified",
+      "revision": "7a8315d78fbb11c7f99348a9e2141a0ad7acfc93",
+      "model": "qwen3.5:4b",
+      "candidateSha256": "df3e08d61803031861a860b479292740115b978919af65bed6e2669308d65ace",
+      "changedLines": 2,
+      "protectedFiles": {
+        "package.json": "03ea2a9b2c811b4856c75b15481ba2fd49812382b5c62127b85e7db156a409cc",
+        "package-lock.json": "fb3f0ef09339b05f70cd1a89015695431e3f74f379e14aed3fdd9dd397a2cdc2",
+        "sample/test/quote.test.mjs": "cb5ea522e92742907c468b94a36220fb2f808828cd5c359f9190c146d938a8f5"
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "receipt": "completed",
+          "modelSteps": 1,
+          "deniedTools": 0,
+          "result": "invalid_proposal",
+          "validation": "format"
+        },
+        {
+          "attempt": 2,
+          "receipt": "completed",
+          "modelSteps": 1,
+          "deniedTools": 0,
+          "result": "passed"
+        }
+      ],
+      "verification": {
+        "baseline": [
+          "expected_failure",
+          "expected_failure",
+          "expected_failure"
+        ],
+        "candidate": [
+          "passed",
+          "passed",
+          "passed"
+        ]
+      }
+    },
+    "sourcePath": "sample/src/quote.mjs"
+  },
+  "publication": {
+    "status": "pending_verification",
+    "head": "7a6d90e28d89220f15948a6b2a33f5aa19e8e7c8",
+    "draft": "https://github.com/Aditya030207/ci-night-doctor/pull/21",
+    "pullRequest": 21,
+    "candidateSha256": "df3e08d61803031861a860b479292740115b978919af65bed6e2669308d65ace"
+  },
+  "verification": {
+    "status": "ready_for_review",
+    "revision": "7a6d90e28d89220f15948a6b2a33f5aa19e8e7c8",
+    "candidateSha256": "df3e08d61803031861a860b479292740115b978919af65bed6e2669308d65ace",
+    "ci": {
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Aditya030207/ci-night-doctor/actions/runs/51293126534"
+    },
+    "sonar": {
+      "pullRequest": "21",
+      "revision": "7a6d90e28d89220f15948a6b2a33f5aa19e8e7c8",
+      "qualityGateStatus": "OK",
+      "analysisDate": "2026-12-23T09:02:55+0000",
+      "url": "https://sonarcloud.io/dashboard?id=Aditya030207_ci-night-doctor&pullRequest=21"
+    },
+    "author": "Aditya030207",
+    "committer": "Aditya030207"
+  },
+  "attemptHistory": [
+    {
+      "url": "https://github.com/Aditya030207/ci-night-doctor/actions/runs/51285210209",
+      "outcome": "held",
+      "reason": "Tirion tool editing timeout; no draft published."
+    },
+    {
+      "url": "https://github.com/Aditya030207/ci-night-doctor/actions/runs/51291547700",
+      "outcome": "held",
+      "reason": "Moving trusted main baseline included later implementation changes."
+    },
+    {
+      "url": "https://github.com/Aditya030207/ci-night-doctor/actions/runs/51292200784",
+      "trigger": "workflow_dispatch",
+      "outcome": "verified",
+      "note": "Manual retry after bounded line proposals and a pinned trusted baseline."
+    }
+  ]
+}
