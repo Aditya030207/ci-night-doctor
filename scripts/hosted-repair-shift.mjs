@@ -83,6 +83,14 @@ async function monitor() {
   for (const [index, result] of receipt.results.entries()) {
     assert.equal(result.repository, cases[index].repository);
     assert.equal(result.revision, cases[index].policy.revision);
+    if (result.repair?.status === "verified") {
+      assert.deepEqual(result.repair.verification, {
+        baseline: Array(3).fill("expected_failure"), candidate: Array(3).fill("passed"),
+      });
+      assert.equal(result.repair.qualification?.status, "passed");
+      assert.deepEqual(result.repair.qualification.checks.map(({ command, status }) => ({ command, status })),
+        cases[index].qualificationCommands.map(args => ({ command: ["npm", ...args], status: "passed" })));
+    }
   }
   const earlier = stage === "last" ? JSON.parse(await readFile(handoffFile, "utf8")) : null;
   const gapMs = earlier ? Date.now() - Date.parse(earlier.endedAt) : 0;

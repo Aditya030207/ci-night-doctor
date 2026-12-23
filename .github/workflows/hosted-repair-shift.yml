@@ -14,11 +14,7 @@ on:
         type: string
         default: ""
 
-permissions:
-  actions: read
-  checks: read
-  contents: read
-  pull-requests: read
+permissions: {}
 
 concurrency:
   group: two-repository-hosted-shift
@@ -26,6 +22,11 @@ concurrency:
 
 jobs:
   first:
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
     name: Discover failures, repair, and monitor
     if: github.repository == 'Aditya030207/ci-night-doctor'
     runs-on: ubuntu-22.04
@@ -55,6 +56,12 @@ jobs:
           npm ci --ignore-scripts --prefix fixtures/life-admin
       - run: bash scripts/setup-hosted-shift.sh
         if: inputs.receipt_run == '' || inputs.mode != 'repair'
+      - name: Check the repair artifact provenance
+        if: inputs.receipt_run != ''
+        run: node scripts/verify-hosted-receipt-run.mjs
+        env:
+          RECEIPT_RUN: ${{ inputs.receipt_run }}
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: inputs.receipt_run != ''
         with:
@@ -101,6 +108,11 @@ jobs:
           retention-days: 14
 
   last:
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
     name: Resume monitoring and publish the Morning Report
     needs: first
     if: inputs.mode != 'repair'

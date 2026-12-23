@@ -156,11 +156,12 @@ function editorDiagnostics(receipt) {
 
 export async function prepareRepositoryRepair(policy, { edit = editWithTirion, model = process.env.NIGHT_DOCTOR_REPAIR_MODEL || defaultModel } = {}) {
   if (!localModels.has(model)) throw new Error("Select a supported local Tirion repair model.");
+  const forceLineProposals = process.env.NIGHT_DOCTOR_LINE_PROPOSALS === "1";
   const protectedPaths = [...new Set(["package.json", "package-lock.json", ...policy.protectedPaths])];
   const protectedFiles = await Promise.all(protectedPaths.map(async (path) => [
     path, hash(await readFile(join(policy.repoRoot, path))),
   ]));
-  const key = hash(JSON.stringify([policy, protectedFiles, model, verificationRuns, process.env.NIGHT_DOCTOR_LINE_PROPOSALS === "1"]));
+  const key = hash(JSON.stringify([policy, protectedFiles, model, verificationRuns, forceLineProposals]));
   return {
     key,
     async run() {
@@ -182,7 +183,7 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
       const hold = (reason) => ({ status: "held", revision: policy.revision, reason, attempts, verification });
       try {
         const { candidateRoot, original } = await createCandidateWorkspace(policy, temporary);
-        const inline = useLineProposal(original) || process.env.NIGHT_DOCTOR_LINE_PROPOSALS === "1";
+        const inline = useLineProposal(original) || forceLineProposals;
         await git(temporary, ["clone", "--local", "--no-hardlinks", "--no-checkout", "--template=", "--", policy.repoRoot, verifier]);
         await git(verifier, ["checkout", "--detach", policy.revision]);
         const sourceFile = join(verifier, policy.sourcePath);
