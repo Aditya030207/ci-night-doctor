@@ -75,8 +75,12 @@ test("fee", () => {
 test("a confirmed failure becomes a verified patch without editing the checkout", async (t) => {
   const f = await fixture(t);
   const policy = await f.load();
+  const stdout = t.mock.method(console, "log", () => {});
+  const diagnostics = t.mock.method(console, "error", () => {});
   const worker = await prepareRepositoryRepair(policy, { edit: editor("export const fee = () => 0;\n") });
   const result = await worker.run();
+  assert.equal(stdout.mock.callCount(), 0);
+  assert.deepEqual(diagnostics.mock.calls.map(({ arguments: args }) => args), [["Tirion attempt 1: completed."]]);
   assert.equal(result.status, "verified", result.reason);
   assert.equal(result.revision, policy.revision);
   assert.deepEqual(result.verification, {
