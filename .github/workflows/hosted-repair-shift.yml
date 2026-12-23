@@ -1,0 +1,151 @@
+name: Two-repository hosted repair shift
+run-name: Two-repository repair shift (${{ inputs.mode || 'repair' }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Generate fresh repairs, verify a short pilot, or monitor a full shift
+        type: choice
+        options: [repair, pilot, full]
+        default: repair
+      receipt_run:
+        description: Prior repair run to resume held cases or review exact verified artifacts
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: two-repository-hosted-shift
+  cancel-in-progress: false
+
+jobs:
+  first:
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+    name: Discover failures, repair, and monitor
+    if: github.repository == 'Aditya030207/ci-night-doctor'
+    runs-on: ubuntu-22.04
+    timeout-minutes: ${{ inputs.mode == 'full' && 335 || 60 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 00936b8b792c8d8e48d35b64a6f5974c6c734fd3
+          path: fixtures/shipping
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Aditya030207/life-admin-dashboard
+          ref: bd36833b28d0bdf0992a6e115c6af887b8d2aaec
+          path: fixtures/life-admin
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - name: Install locked dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix fixtures/shipping
+          npm ci --ignore-scripts --prefix fixtures/life-admin
+      - run: bash scripts/setup-hosted-shift.sh
+      - name: Check the repair artifact provenance
+        if: inputs.receipt_run != ''
+        run: node scripts/verify-hosted-receipt-run.mjs
+        env:
+          RECEIPT_RUN: ${{ inputs.receipt_run }}
+          RECEIPT_MODE: ${{ inputs.mode }}
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: inputs.receipt_run != ''
+        with:
+          name: verified-repair-results
+          run-id: ${{ inputs.receipt_run }}
+          github-token: ${{ github.token }}
+          path: runs/hosted-repair-batch
+      - name: Run the approved repairs
+        if: inputs.receipt_run == '' || inputs.mode == 'repair'
+        env:
+          REPAIR_RECEIPT_RUN: ${{ inputs.receipt_run }}
+          NIGHT_DOCTOR_LINE_PROPOSALS: "1"
+          MODE: ${{ inputs.mode || 'repair' }}
+          GITHUB_TOKEN: ${{ github.token }}
+          NIGHT_SHIFT_GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/hosted-repair-shift.mjs repair "$MODE"
+        # Tirion proposes line replacements with every tool denied. The trusted
+        # verifier applies bounded edits and runs the unchanged tests.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: verified-repair-results
+          path: |
+            runs/hosted-repair-batch/repairs.json
+            runs/hosted-repair-batch/prior-repairs.json
+            runs/hosted-repair-batch/candidate-*.patch
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Watch CI and SonarQube during the first window
+        if: inputs.mode != 'repair'
+        env:
+          NIGHT_DOCTOR_LINE_PROPOSALS: "1"
+          MODE: ${{ inputs.mode || 'repair' }}
+          GITHUB_TOKEN: ${{ github.token }}
+          NIGHT_SHIFT_GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/hosted-repair-shift.mjs first "$MODE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: first-review-window
+          path: |
+            runs/hosted-repair-batch/repairs.json
+            runs/hosted-repair-batch/window.json
+            runs/hosted-repair-batch/events.jsonl
+          if-no-files-found: warn
+          retention-days: 14
+
+  last:
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+    name: Resume monitoring and publish the Morning Report
+    needs: first
+    if: inputs.mode != 'repair'
+    runs-on: ubuntu-22.04
+    timeout-minutes: ${{ inputs.mode == 'full' && 230 || 15 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: bash scripts/setup-hosted-shift.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: first-review-window
+          path: runs/hosted-repair-batch
+      - name: Restore verified repairs and finish the shift
+        env:
+          NIGHT_DOCTOR_LINE_PROPOSALS: "1"
+          MODE: ${{ inputs.mode || 'repair' }}
+          GITHUB_TOKEN: ${{ github.token }}
+          NIGHT_SHIFT_GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/hosted-repair-shift.mjs last "$MODE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: morning-report-and-run-log
+          path: |
+            runs/hosted-repair-batch/morning-report.md
+            runs/hosted-repair-batch/events.jsonl
+          if-no-files-found: warn
+          retention-days: 14

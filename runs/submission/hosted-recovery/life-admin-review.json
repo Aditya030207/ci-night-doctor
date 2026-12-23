@@ -1,0 +1,9 @@
+{
+  "status": "ready_for_review",
+  "head": "609a4529f33d5ef4e0e5e54bcf4755cc79a3f3de",
+  "baseline": "bd36833b28d0bdf0992a6e115c6af887b8d2aaec",
+  "candidateSha256": "86e238d7f876ca86af5a4c7dc8e9078a6052f5eef1f2b6633db2c977c7f3d26c",
+  "draftUrl": "https://github.com/Aditya030207/life-admin-dashboard/pull/7",
+  "sonarUrl": "https://sonarcloud.io/dashboard?id=Aditya030207_life-admin-dashboard&pullRequest=7",
+  "ciUrl": "https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51397225393"
+}
