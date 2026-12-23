@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile, appendFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { promisify } from "node:util";
 import { runRepositoryRepairCase } from "../src/run-repository-case.mjs";
+import { assertApprovedRepairEvent } from "../src/repair-intake.mjs";
 import { scanWatchTargets } from "../src/ci-watch.mjs";
 
 const exec = promisify(execFile);
@@ -17,14 +18,7 @@ let result = { status: "held", reason: "The approved branch has no current faile
 try {
   if (row.status === "queued") {
     const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, "utf8"));
-    const run = event.workflow_run;
-    if (run) {
-      assert.equal(run.event, "push");
-      assert.equal(run.head_sha, row.revision);
-      assert.equal(run.head_branch, policy.branch);
-      assert.equal(run.head_repository.full_name, policy.repository);
-      assert.equal(run.conclusion, "failure");
-    }
+    assertApprovedRepairEvent(policy, row, event.workflow_run);
     const checkout = resolve("trusted-candidate");
     await git(["clone", "--no-hardlinks", "--no-checkout", "--", process.cwd(), checkout]);
     await git(["checkout", "--detach", row.revision], checkout);
