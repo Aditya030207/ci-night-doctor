@@ -17,6 +17,8 @@ const pr = await response.json();
 assert.equal(pr.head.sha, revision);
 assert.equal(pr.base.ref, "nightshift-case/automatic-repair");
 assert.equal(pr.draft, true);
+assert.equal(execFileSync("/usr/bin/git", ["rev-parse", "HEAD^"], { encoding: "utf8" }).trim(), pr.base.sha);
+assert.equal(execFileSync("/usr/bin/git", ["diff", "--name-only", "HEAD^", "HEAD"], { encoding: "utf8" }).trim(), "sample/src/quote.mjs");
 const source = await readFile("sample/src/quote.mjs");
 assert.equal(createHash("sha256").update(source).digest("hex"), digest);
 let gate = { status: "held", reason: "SonarQube has not produced a matching result." };
