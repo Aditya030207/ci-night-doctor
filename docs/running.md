@@ -113,6 +113,12 @@ For a trusted local checkout and a maintainer-approved functional regression, co
 
 The hosted watcher only observes GitHub CI. Local repair requires an approved checkout and test policy, and publishing the draft remains a maintainer step. Use the verifier below for full CI and SonarQube on that exact draft.
 
+The repository test suite includes a fast watcher-to-repair check. It uses scripted GitHub and model responses to exercise the real command, scheduler, protected test runs, and checkpoint reuse without starting Ollama.
+
+```sh
+node --test --test-name-pattern='watch command' scripts/repository-repair.test.mjs
+```
+
 ## Review a repository repair draft
 
 Run `npm run review:repo -- /absolute/path/to/review.json` after publishing the verified patch to a draft. The JSON policy contains `repository` (owner/name), `pullRequest` (number), `baseline` (the tested commit), `head` (the draft commit), `sourcePath`, `candidateSha256` (from the repair receipt), `workflow` (the full CI workflow filename), and `sonarProject` (the bound SonarQube Cloud project key). The command uses public GitHub and SonarQube evidence. Set `NIGHT_SHIFT_GITHUB_TOKEN` to a GitHub read token if the public API quota is insufficient.
