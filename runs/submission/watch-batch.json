@@ -1,0 +1,110 @@
+{
+  "scope": "Short controlled replay against two existing failed push CI runs.",
+  "provider": "Tirion subscription model",
+  "startedAt": "2026-12-23T07:42:55.398Z",
+  "finishedAt": "2026-12-23T07:44:48.804Z",
+  "candidatesGenerated": 2,
+  "candidatesGeneratedOnRepeat": 0,
+  "targets": [
+    {
+      "repository": "Aditya030207/ci-night-doctor",
+      "workflow": "sample-ci.yml",
+      "branch": "nightshift-case/free-shipping-threshold",
+      "revision": "00936b8b792c8d8e48d35b64a6f5974c6c734fd3",
+      "runUrl": "https://github.com/Aditya030207/ci-night-doctor/actions/runs/50268830956",
+      "status": "queued",
+      "caseId": "watch-a372d7b782164cd4fb4e0bf5fdb33d522dd9b2d51bd2e030"
+    },
+    {
+      "repository": "Aditya030207/life-admin-dashboard",
+      "workflow": "ci.yml",
+      "branch": "ci-night-doctor/two-route-baseline",
+      "revision": "1eaf7e8187d0fc437ff8a7c3a0b57abc2a29e170",
+      "runUrl": "https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51119868490",
+      "status": "queued",
+      "caseId": "watch-397ba5254c8239184df9ac1a096e478d0a6e016a0ffb669f"
+    },
+    {
+      "repository": "Aditya030207/life-admin-dashboard",
+      "workflow": "ci.yml",
+      "branch": "main",
+      "revision": "b4adeae6e176b65851d1c0073ca686af54d812f5",
+      "runUrl": "https://github.com/Aditya030207/life-admin-dashboard/actions/runs/38878479913",
+      "status": "passed"
+    }
+  ],
+  "previouslyReviewedLifeDraft": {
+    "status": "ready_for_review",
+    "head": "3508f300e52468dd511faf4e092109bd847f925b",
+    "baseline": "1eaf7e8187d0fc437ff8a7c3a0b57abc2a29e170",
+    "candidateSha256": "ca3adf5666a258cea936a10048a70c802c859951a7cf7464d585cf621dbeb3be",
+    "draftUrl": "https://github.com/Aditya030207/life-admin-dashboard/pull/4",
+    "sonarUrl": "https://sonarcloud.io/dashboard?id=Aditya030207_life-admin-dashboard&pullRequest=4",
+    "ciUrl": "https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51129059109"
+  },
+  "results": [
+    {
+      "caseId": "watch-a372d7b782164cd4fb4e0bf5fdb33d522dd9b2d51bd2e030",
+      "verification": {
+        "baseline": [
+          "expected_failure",
+          "expected_failure",
+          "expected_failure"
+        ],
+        "candidate": [
+          "passed",
+          "passed",
+          "passed"
+        ]
+      },
+      "outcome": "verified",
+      "onRescan": "reused",
+      "withoutApproval": "needs_approval",
+      "candidateSha256": "2cbe97d1a0a9176942cd1e4c98fe6db763fb44cbc71e1dd0ed9b9e78ca165850",
+      "review": {
+        "status": "ready_for_review",
+        "revision": "7d8a1c58ebf594c5aa001e0d30b4950bda35a234",
+        "shipping": true,
+        "sonar": true,
+        "shippingCheckUrl": "https://github.com/Aditya030207/ci-night-doctor/actions/runs/50269518300/job/155047978900",
+        "sonarCheckUrl": "https://github.com/Aditya030207/ci-night-doctor/runs/155048510119",
+        "sourceMatches": true,
+        "mainGate": "OK",
+        "draftUrl": "https://github.com/Aditya030207/ci-night-doctor/pull/1",
+        "projectUrl": "https://sonarcloud.io/project/overview?id=Aditya030207_ci-night-doctor"
+      }
+    },
+    {
+      "caseId": "watch-397ba5254c8239184df9ac1a096e478d0a6e016a0ffb669f",
+      "verification": {
+        "baseline": [
+          "expected_failure",
+          "expected_failure",
+          "expected_failure"
+        ],
+        "candidate": [
+          "passed",
+          "passed",
+          "passed"
+        ]
+      },
+      "outcome": "verified",
+      "onRescan": "reused",
+      "withoutApproval": "needs_approval",
+      "candidateSha256": "025b3958a5a203a0bb9a15ed9e451798f80382bc66d3fd2990ed3d49881ce29e",
+      "review": {
+        "status": "held",
+        "head": "3508f300e52468dd511faf4e092109bd847f925b",
+        "reason": "The source at the draft head differs from the verified candidate.",
+        "draftUrl": "https://github.com/Aditya030207/life-admin-dashboard/pull/4",
+        "sonarUrl": "https://sonarcloud.io/dashboard?id=Aditya030207_life-admin-dashboard&pullRequest=4"
+      },
+      "localChecks": {
+        "lint": "passed",
+        "build": "passed",
+        "unitTestsPassed": 29,
+        "browserTestsPassed": 21
+      }
+    }
+  ]
+}

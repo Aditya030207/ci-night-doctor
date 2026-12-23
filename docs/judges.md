@@ -42,6 +42,18 @@ A fresh Tirion repair then handled both Overview routes from the original short 
 
 The repository adapter stops before editing if the protected failure disappears during replay. It emits a patch only after three passing results for the same candidate and keeps the outcome sequence in the receipt. Regression tests cover an inconsistent baseline and a candidate that passes once before failing. Repeated verification was inspired by [Flaky Hunter](https://github.com/Bharath-970/flaky-hunter) and [TestTrust](https://github.com/Kunal-deadlock/TestTrust).
 
+## Live multi-repository replay
+
+In a short controlled replay, one watch batch found two existing failed workflows on explicitly approved branches. Omega ran the protected checks and Tirion generated a candidate for each case on its first attempt. Both cases reproduced the failure in three fresh runs and passed three runs with the patch. The rescan reused both Omega results without invoking Tirion. With the repair policies omitted, both cases requested approval.
+
+| Case | Watched CI | Verification and next action |
+| --- | --- | --- |
+| Shipping threshold | [Failed CI](https://github.com/Aditya030207/ci-night-doctor/actions/runs/50268830956) | The generated source matched the existing draft. GitHub CI and SonarQube passed for that exact revision. [Review the draft](https://github.com/Aditya030207/ci-night-doctor/pull/1) |
+| Life Admin record navigation | [Failed CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51119868490) | The fresh patch passed lint, build, 29 unit tests, and 21 browser tests locally. Its source differed from the previous green draft, so the exact-revision verifier held it for separate CI and SonarQube checks. [Previously reviewed draft](https://github.com/Aditya030207/life-admin-dashboard/pull/4) |
+| Life Admin main | [Passing CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/38878479913) | Skipped. |
+
+[Structured replay receipt](../runs/submission/watch-batch.json). This replay used Tirion's subscription-backed model with an isolated test adapter. The original six-hour shift remains the evidence for unattended runtime.
+
 ## Review the exact repair commit
 
 The repository adapter's [draft reviewer](running.md#review-a-repository-repair-draft) matches the published source to the protected repair receipt. It holds a draft if the source, baseline, full GitHub CI run, or SonarQube result is missing or belongs to a different commit. This review step takes inspiration from the linked checks in [Mafia CI's repair proof](https://github.com/prx-my/mdutils-mafia/pull/2) and [Doorknock's morning report](https://github.com/big14way/doorknock/blob/main/runs/night-2026-12-22/morning-report.md).
