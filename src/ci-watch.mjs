@@ -84,6 +84,39 @@ export async function scanWatchTargets(targets, read = readGitHub) {
   return Promise.all(validateWatchTargets(targets).map(target => inspectTarget(target, read)));
 }
 
+export async function repairWatchTargets(targets, rows, runCase, scan = scanWatchTargets) {
+  const repairs = [];
+  for (const [index, row] of rows.entries()) {
+    if (row.status !== "queued") continue;
+    const target = targets[index];
+    const { caseId, revision } = row;
+    if (!target.repairManifest) {
+      repairs.push({ caseId, status: "needs_approval", reason: "Approve a repair policy for this commit." });
+      continue;
+    }
+    try {
+      const [current] = await scan([target]);
+      if (current.caseId !== caseId) {
+        repairs.push({ caseId, status: "held", reason: "The failing commit or CI result changed before repair." });
+        continue;
+      }
+      const { repair, reused } = await runCase({ manifestPath: target.repairManifest, caseId, revision });
+      if (repair.status === "verified") {
+        const [after] = await scan([target]);
+        if (after.caseId !== caseId) {
+          repairs.push({ caseId, status: "held", reason: "Recheck the failing commit before using the saved patch." });
+          continue;
+        }
+      }
+      const { status, reason, verification } = repair;
+      repairs.push({ caseId, status, reused, reason, verification });
+    } catch {
+      repairs.push({ caseId, status: "held", reason: "Check the approved policy and local repair setup." });
+    }
+  }
+  return repairs;
+}
+
 const labels = {
   queued: "Queued for review",
   passed: "Passed",
@@ -93,11 +126,22 @@ const labels = {
   inconclusive: "Completed without a repairable failure",
 };
 
-export function renderWatchSummary(rows) {
+export function renderWatchSummary(rows, repairs) {
   const header = ["# CI watch handover", "", "| Repository | Branch | Workflow | Result |", "| --- | --- | --- | --- |"];
   const results = rows.map(({ repository, branch, workflow, revision, runUrl, status, reason }) => {
     const result = `${reason ?? labels[status]}${revision ? ` · \`${revision.slice(0, 7)}\`` : ""}`;
     return `| ${repository} | \`${branch}\` | \`${workflow}\` | ${runUrl ? `[${result}](${runUrl})` : result} |`;
   });
-  return [...header, ...results, "", "Queued cases need a matching approved local repair policy. The hosted watcher reads CI metadata only.", ""].join("\n");
+  const byCase = new Map(repairs?.map(repair => [repair.caseId, repair]));
+  const actions = rows.filter(row => row.status === "queued").map(row => {
+    const repair = byCase.get(row.caseId);
+    const next = repair?.status === "verified"
+      ? "Review the verified local patch and run full CI on the draft."
+      : repair?.reason ?? "Approve a repair policy for this commit.";
+    return `- ${row.repository} · \`${row.branch}\` · ${next}`;
+  });
+  const followUp = rows.some(row => row.status === "unavailable")
+    ? ["Recheck targets whose CI evidence was unavailable."] : [];
+  return [...header, ...results, "", "## Next actions", "",
+    ...(actions.length ? actions : ["No failures were queued in this scan."]), ...followUp, ""].join("\n");
 }

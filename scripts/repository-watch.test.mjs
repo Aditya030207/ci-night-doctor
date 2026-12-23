@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { renderWatchSummary, scanWatchTargets, validateWatchTargets } from "../src/ci-watch.mjs";
+import { renderWatchSummary, repairWatchTargets, scanWatchTargets, validateWatchTargets } from "../src/ci-watch.mjs";
 
 const a = { repository: "owner/first", workflow: "sample.yml", branch: "main" };
 const b = { repository: "owner/second", workflow: "test.yml", branch: "release/next" };
@@ -60,6 +60,36 @@ test("reports service errors separately from a working repository's result", asy
     return readFor(b)(path);
   });
   assert.deepEqual(rows.map(row => row.status), ["unavailable", "queued"]);
+});
+
+test("a changed CI failure is held while the next approved repair is verified", async () => {
+  const targets = [
+    { ...a, repairManifest: "first.json" },
+    { ...b, repairManifest: "second.json" },
+    { ...a, branch: "other" },
+  ];
+  const rows = targets.map(({ repairManifest, ...target }, index) => ({
+    ...target, status: "queued", caseId: `case-${index}`, revision,
+  }));
+  const verification = { baseline: ["expected_failure"], candidate: ["passed"] };
+  const calls = [];
+  let firstChecks = 0;
+  const scan = async ([target]) => target === targets[0]
+    ? (++firstChecks === 1 ? [rows[0]] : [{ status: "passed" }])
+    : [rows[1]];
+  const repairs = await repairWatchTargets(targets, rows, async (parameters) => {
+    calls.push(parameters);
+    return { repair: { status: "verified", verification }, reused: false };
+  }, scan);
+  assert.deepEqual(calls.map(({ caseId, manifestPath }) => [caseId, manifestPath]), [
+    ["case-0", "first.json"], ["case-1", "second.json"],
+  ]);
+  assert.deepEqual(repairs.map(({ status }) => status), ["held", "verified", "needs_approval"]);
+  assert.deepEqual(repairs[1].verification, verification);
+  const summary = renderWatchSummary(rows, repairs);
+  assert.match(summary, /Recheck the failing commit before using the saved patch/);
+  assert.match(summary, /Review the verified local patch/);
+  assert.match(summary, /Approve a repair policy for this commit/);
 });
 
 test("limits the Actions credential to its own repository and reports rate limits", async (t) => {

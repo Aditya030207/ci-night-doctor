@@ -113,7 +113,9 @@ To opt in to a wider scan, copy the watchlist to a separate JSON file, add the r
 
 For a trusted local checkout and a maintainer-approved functional regression, copy the watchlist outside the repository and add a `repairManifest` path to the relevant target. Use the pinned repair policy described above and run `npm run watch:ci -- /path/to/watchlist.json --repair`. Run one instance per watchlist. Before calling Omega and Tirion, the scanner rechecks the failing revision against the repair policy. The case name stays the same across CI reruns for that repository, branch, workflow and commit. The existing checkpoint and protected tests apply, and a successful result leaves a local patch for review.
 
-The hosted watcher only observes GitHub CI. Local repair requires an approved checkout and test policy, and publishing the draft remains a maintainer step. Use the verifier below for full CI and SonarQube on that exact draft.
+The hosted watcher only observes GitHub CI. Its summary links each observed run and lists the next action for failures. In opt-in repair mode, the JSON receipt records the protected test outcomes for each case and explains when a case needs approval or goes on hold. The watcher checks the failing commit before and after repair. If the result changes during repair, the saved patch remains tied to the original commit and the handover asks the maintainer to recheck it.
+
+Local repair requires an approved checkout and test policy. The maintainer reviews and publishes the patch, then uses the verifier below for full CI and SonarQube on that exact draft.
 
 The repository test suite includes a fast watcher-to-repair check. It uses scripted GitHub and model responses to exercise the real command, scheduler, protected test runs, and checkpoint reuse without starting Ollama.
 

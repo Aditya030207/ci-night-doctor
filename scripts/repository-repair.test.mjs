@@ -146,12 +146,11 @@ console.log(JSON.stringify({
   const first = await watch();
   const { targets, repairs: [repair] } = JSON.parse(first.stdout);
   assert.deepEqual(targets.map(({ status }) => status), ["queued", "passed"]);
-  assert.deepEqual(repair, { caseId: targets[0].caseId, status: "verified", reused: false });
+  const verification = { baseline: Array(3).fill("expected_failure"), candidate: Array(3).fill("passed") };
+  assert.deepEqual(repair, { caseId: targets[0].caseId, status: "verified", reused: false, verification });
   const casePath = join(app, "runs", repair.caseId);
   const { checkpoint } = JSON.parse(await readFile(join(casePath, "checkpoint.json"), "utf8"));
-  assert.deepEqual(checkpoint.state.nodes.repair.content.verification, {
-    baseline: Array(3).fill("expected_failure"), candidate: Array(3).fill("passed"),
-  });
+  assert.deepEqual(checkpoint.state.nodes.repair.content.verification, verification);
   assert.match(await readFile(join(casePath, "repair.patch"), "utf8"), /\+export const fee = \(\) => 0;/);
   const second = await watch();
   assert.deepEqual(JSON.parse(second.stdout).repairs, [{ ...repair, reused: true }]);
