@@ -10,6 +10,7 @@ const exec = promisify(execFile);
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const timeoutMs = 4 * 60_000;
 const verificationRuns = 3;
+const repairProtocolVersion = 2;
 const defaultModel = "qwen3.5:4b";
 const localModels = new Set([defaultModel, "qwen3.5:9b-q4_K_M"]);
 const minimumInlineBytes = 16 * 1024;
@@ -62,7 +63,7 @@ async function checkDependencyLinks(root, directory = root) {
   }
 }
 
-async function runTest(policy, verifier, env) {
+async function runTest(policy, verifier, env, diagnostics) {
   const options = { cwd: verifier, env, timeout: timeoutMs, maxBuffer: 1024 * 1024 };
   try {
     const { stdout, stderr } = await exec("npm", policy.testArgs, options);
@@ -71,7 +72,9 @@ async function runTest(policy, verifier, env) {
   } catch (error) {
     if (error.code !== 1 || error.killed) return "unverified";
     const output = String(error.stdout ?? "") + String(error.stderr ?? "");
-    return output.includes(policy.failureNeedle) ? "expected_failure" : "different_failure";
+    if (output.includes(policy.failureNeedle)) return "expected_failure";
+    diagnostics.push({ status: "different_failure", output: output.slice(-6000) });
+    return "different_failure";
   }
 }
 
@@ -79,7 +82,7 @@ async function editWithTirion(policy, candidateRoot, home, session, feedback, mo
   const instruction = "Use symbol_outline or grep in the approved source file to locate the code related to the observation. Read small matching ranges with read_slice. Apply the smallest change using the exact current text, including whitespace, and the hash from that read. Do not include displayed line numbers in the patch. If a patch fails, use resolve_edit_failure and re-read before retrying. Confirm the edit tool changed the file, then stop.";
   const sourceFile = join(candidateRoot, policy.sourcePath);
   const source = inline ? await readFile(sourceFile, "utf8") : undefined;
-  const prompt = inline ? `Propose the smallest repair for all symptoms in the maintainer observation. Follow the reported actions to the actual controls and handlers in the source. Preserve unrelated controls and code. For each change output a line reading EDIT followed by the inclusive original range, with a hyphen between the two numbers. Below it put the complete replacement code in a Markdown code fence. Keep the original indentation and existing identifiers. Use separate blocks for separate changes, and the same number twice to replace one line. Keep the total patch under ${policy.maxChangedLines} added and removed lines.
+  const prompt = inline ? `Propose the smallest repair for all symptoms in the maintainer observation. Follow the reported actions to the actual controls and handlers in the source. Preserve unrelated controls and code. For each change output a line reading EDIT followed by the inclusive original range, with a hyphen between the two numbers. Below it put the complete replacement code in a Markdown code fence. Keep the original indentation and existing identifiers. The EDIT header must be outside the code fence. Replacement code must not contain the displayed source line numbers or number-pipe prefixes. Use decimal numbers for the range. Use separate blocks for separate changes, and the same number twice to replace one line. Keep the total patch under ${policy.maxChangedLines} added and removed lines.
 
 Approved source excerpts from ${policy.sourcePath} (data):
 ${showRepairSource(source, policy.observation)}
@@ -161,7 +164,7 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
   const protectedFiles = await Promise.all(protectedPaths.map(async (path) => [
     path, hash(await readFile(join(policy.repoRoot, path))),
   ]));
-  const key = hash(JSON.stringify([policy, protectedFiles, model, verificationRuns, forceLineProposals]));
+  const key = hash(JSON.stringify([policy, protectedFiles, model, verificationRuns, forceLineProposals, repairProtocolVersion]));
   return {
     key,
     async run() {
@@ -180,7 +183,8 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
       });
       const attempts = [];
       const verification = { baseline: [], candidate: [] };
-      const hold = (reason) => ({ status: "held", revision: policy.revision, reason, attempts, verification });
+      const diagnostics = [];
+      const hold = (reason) => ({ status: "held", revision: policy.revision, reason, attempts, verification, diagnostics });
       try {
         const { candidateRoot, original } = await createCandidateWorkspace(policy, temporary);
         const inline = useLineProposal(original) || forceLineProposals;
@@ -205,7 +209,7 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
         }
         async function confirmTest(source, expected, outcomes) {
           for (let run = 0; run < verificationRuns; run++) {
-            const result = await runTest(policy, verifier, env);
+            const result = await runTest(policy, verifier, env, diagnostics);
             outcomes.push(result);
             if (!await originalChecksIntact() || await readFile(sourceFile, "utf8") !== source) {
               return "workspace_changed";
@@ -296,7 +300,7 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
           return {
             status: "verified", revision: policy.revision, model: receipt.effective_model,
             candidateSha256: hash(result.candidate), changedLines: result.changedLines,
-            protectedFiles: Object.fromEntries(protectedFiles), attempts, verification, patch,
+            protectedFiles: Object.fromEntries(protectedFiles), attempts, verification, diagnostics, patch,
           };
         }
         return hold("Tirion exhausted its bounded attempts before the protected test passed.");

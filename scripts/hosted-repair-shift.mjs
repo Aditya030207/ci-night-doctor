@@ -33,8 +33,10 @@ async function repairBatch() {
   const rows = await scanWatchTargets(targets);
   emit("failures_observed", { rows });
   const candidates = new Map();
+  const generations = new Map();
   const repairs = await repairWatchTargets(targets, rows, async (approval) => {
     const result = await runRepositoryRepairCase(approval);
+    generations.set(approval.caseId, result.repair);
     if (result.repair.status === "verified") candidates.set(approval.caseId, result.repair.candidateSha256);
     return result;
   });
@@ -54,7 +56,7 @@ async function repairBatch() {
         status: "held", reason: "The generated candidate failed full repository qualification.",
       }) };
     }
-    return { ...row, repair, candidateSha256 };
+    return { ...row, repair, candidateSha256, generation: generations.get(row.caseId) };
   }));
   const receipt = { startedAt, results };
   await writeFile(repairFile, JSON.stringify(receipt, null, 2) + "\n", { flag: "wx" });

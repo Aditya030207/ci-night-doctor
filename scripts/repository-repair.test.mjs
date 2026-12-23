@@ -202,7 +202,7 @@ test("a new failure resets the candidate and records both attempts", async (t) =
       assert.equal(session, undefined);
       assert.equal(await readFile(join(workspace, config.sourcePath), "utf8"), f.original);
       assert.ok(feedback.includes(JSON.stringify(config.failureNeedle)));
-      assert.doesNotMatch(feedback, /Unapproved fixture log text/);
+      assert.doesNotMatch(feedback, /Unapproved fixture log text|replacement failure/);
       if (edits++ === 0) return editor('export const fee = () => { throw new Error("replacement failure"); };\n')(config, workspace);
       assert.match(feedback, /different test failure and was discarded/);
       return editor("export const fee = () => 0;\n")(config, workspace);
@@ -210,6 +210,9 @@ test("a new failure resets the candidate and records both attempts", async (t) =
   });
   const result = await worker.run();
   assert.equal(result.status, "verified", result.reason);
+  assert.equal(result.diagnostics.length, 1);
+  assert.match(result.diagnostics[0].output, /replacement failure/);
+  assert.ok(result.diagnostics[0].output.length <= 6000);
   assert.deepEqual(result.attempts, [
     { attempt: 1, receipt: "completed", result: "different_failure" },
     { attempt: 2, receipt: "completed", result: "passed" },
