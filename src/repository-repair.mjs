@@ -160,7 +160,7 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
   const protectedFiles = await Promise.all(protectedPaths.map(async (path) => [
     path, hash(await readFile(join(policy.repoRoot, path))),
   ]));
-  const key = hash(JSON.stringify([policy, protectedFiles, model, verificationRuns]));
+  const key = hash(JSON.stringify([policy, protectedFiles, model, verificationRuns, process.env.NIGHT_DOCTOR_LINE_PROPOSALS === "1"]));
   return {
     key,
     async run() {

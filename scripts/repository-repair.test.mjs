@@ -316,6 +316,10 @@ test("an invalid line range retries the read-only Tirion proposal on an opted-in
   });
   const f = await fixture(t);
   const policy = await f.load();
+  const proposalKey = (await prepareRepositoryRepair(policy)).key;
+  delete process.env.NIGHT_DOCTOR_LINE_PROPOSALS;
+  assert.notEqual((await prepareRepositoryRepair(policy)).key, proposalKey);
+  process.env.NIGHT_DOCTOR_LINE_PROPOSALS = "1";
   const binary = join(f.repoRoot, "..", "tirion-inline-fixture.mjs");
   await writeFile(binary, `#!/usr/bin/env node
 import assert from "node:assert/strict";
