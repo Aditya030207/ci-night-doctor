@@ -1,0 +1,45 @@
+name: Approved repository CI watch
+
+on:
+  pull_request:
+    paths:
+      - '.github/ci-watch.json'
+      - '.github/workflows/ci-watch.yml'
+      - 'scripts/watch-ci.mjs'
+      - 'src/ci-watch.mjs'
+  schedule:
+    - cron: '0 19-23 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: approved-repository-ci-watch-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    if: github.repository == 'Aditya030207/ci-night-doctor'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - name: Collect public CI evidence
+        run: node scripts/watch-ci.mjs > ci-watch.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Archive the CI watch receipt
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ci-watch
+          path: ci-watch.json
+          if-no-files-found: warn
+          retention-days: 14

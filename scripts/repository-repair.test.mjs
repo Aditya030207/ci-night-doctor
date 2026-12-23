@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { execFile, execFileSync } from "node:child_process";
+import { cp, mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { loadRepairPolicy } from "../src/repository-policy.mjs";
 import { prepareRepositoryRepair } from "../src/repository-repair.mjs";
 
@@ -75,8 +77,12 @@ test("fee", () => {
 test("a confirmed failure becomes a verified patch without editing the checkout", async (t) => {
   const f = await fixture(t);
   const policy = await f.load();
+  const stdout = t.mock.method(console, "log", () => {});
+  const diagnostics = t.mock.method(console, "error", () => {});
   const worker = await prepareRepositoryRepair(policy, { edit: editor("export const fee = () => 0;\n") });
   const result = await worker.run();
+  assert.equal(stdout.mock.callCount(), 0);
+  assert.deepEqual(diagnostics.mock.calls.map(({ arguments: args }) => args), [["Tirion attempt 1: completed."]]);
   assert.equal(result.status, "verified", result.reason);
   assert.equal(result.revision, policy.revision);
   assert.deepEqual(result.verification, {
@@ -84,6 +90,72 @@ test("a confirmed failure becomes a verified patch without editing the checkout"
     candidate: Array(3).fill("passed"),
   });
   assert.match(result.patch, /\+export const fee = \(\) => 0;/);
+  assert.equal(await readFile(join(f.repoRoot, policy.sourcePath), "utf8"), f.original);
+  assert.equal(await readFile(join(f.repoRoot, policy.protectedPaths[0]), "utf8"), f.protectedTest);
+});
+
+test("the watch command hands an approved failure to Omega and reuses the verified repair", async (t) => {
+  const f = await fixture(t);
+  const policy = await f.load();
+  const root = join(f.repoRoot, "..");
+  const app = join(root, "app");
+  const watchlist = join(root, "watchlist.json");
+  const setup = join(root, "mock-services.mjs");
+  const tirion = join(root, "tirion-fixture.mjs");
+  await mkdir(join(app, "scripts"), { recursive: true });
+  await cp(fileURLToPath(new URL("../src", import.meta.url)), join(app, "src"), { recursive: true });
+  await cp(fileURLToPath(new URL("./watch-ci.mjs", import.meta.url)), join(app, "scripts/watch-ci.mjs"));
+  await symlink(fileURLToPath(new URL("../node_modules", import.meta.url)), join(app, "node_modules"), "dir");
+  await writeFile(watchlist, JSON.stringify([
+    { repository: "fixture/shipping", workflow: "ci.yml", branch: "main", repairManifest: "policy.json" },
+    { repository: "fixture/dashboard", workflow: "ci.yml", branch: "main" },
+  ]));
+  await writeFile(setup, `
+globalThis.fetch = async (url) => {
+  const { hostname, pathname } = new URL(url);
+  if (hostname === "127.0.0.1" && pathname === "/api/chat") {
+    return Response.json({ message: { role: "assistant", content: "Review the protected shipping test." }, done: true });
+  }
+  if (hostname !== "api.github.com") throw new Error("Unexpected test request.");
+  const repository = pathname.split("/").slice(2, 4).join("/");
+  const revision = "${policy.revision}";
+  if (pathname.endsWith("/git/ref/heads/main")) {
+    return Response.json({ ref: "refs/heads/main", object: { sha: revision, type: "commit" } });
+  }
+  if (!pathname.endsWith("/actions/workflows/ci.yml/runs")) throw new Error("Unexpected test request.");
+  const identity = { full_name: repository };
+  return Response.json({ workflow_runs: [{
+    head_sha: revision, head_branch: "main", event: "push", id: 42,
+    path: ".github/workflows/ci.yml", status: "completed",
+    conclusion: repository === "fixture/shipping" ? "failure" : "success",
+    repository: identity, head_repository: identity,
+  }] });
+};
+`);
+  await writeFile(tirion, `#!/usr/bin/env node
+import { writeFileSync } from "node:fs";
+writeFileSync("src/quote.js", "export const fee = () => 0;\\n");
+console.log(JSON.stringify({
+  provider: "ollama", configured_model: "qwen3.5:4b", effective_model: "qwen3.5:4b",
+  sandbox_degraded: false, approval_bypass: false, session_id: "sess_abc", outcome: { status: "completed" },
+}));
+`, { mode: 0o700 });
+  const watch = () => promisify(execFile)(process.execPath, [
+    "--import", setup, "scripts/watch-ci.mjs", watchlist, "--repair",
+  ], { cwd: app, env: { PATH: process.env.PATH, TIRION_BIN: tirion }, timeout: 15_000 });
+  const first = await watch();
+  const { targets, repairs: [repair] } = JSON.parse(first.stdout);
+  assert.deepEqual(targets.map(({ status }) => status), ["queued", "passed"]);
+  assert.deepEqual(repair, { caseId: targets[0].caseId, status: "verified", reused: false });
+  const casePath = join(app, "runs", repair.caseId);
+  const { checkpoint } = JSON.parse(await readFile(join(casePath, "checkpoint.json"), "utf8"));
+  assert.deepEqual(checkpoint.state.nodes.repair.content.verification, {
+    baseline: Array(3).fill("expected_failure"), candidate: Array(3).fill("passed"),
+  });
+  assert.match(await readFile(join(casePath, "repair.patch"), "utf8"), /\+export const fee = \(\) => 0;/);
+  const second = await watch();
+  assert.deepEqual(JSON.parse(second.stdout).repairs, [{ ...repair, reused: true }]);
+  assert.doesNotMatch(second.stderr, /Tirion attempt/);
   assert.equal(await readFile(join(f.repoRoot, policy.sourcePath), "utf8"), f.original);
   assert.equal(await readFile(join(f.repoRoot, policy.protectedPaths[0]), "utf8"), f.protectedTest);
 });

@@ -234,7 +234,7 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
           session = ["context_overflow", "recovery_exhausted"].includes(receipt.outcome?.reason) ? undefined : receipt.session_id;
           const completed = receipt.outcome?.status === "completed" && receipt.effective_model === model;
           const attemptEvidence = { attempt, receipt: completed ? "completed" : "incomplete", ...editorDiagnostics(receipt) };
-          console.log(`Tirion attempt ${attempt}: ${attemptEvidence.receipt}${attemptEvidence.stopReason ? ` (${attemptEvidence.stopReason})` : ""}.`);
+          console.error(`Tirion attempt ${attempt}: ${attemptEvidence.receipt}${attemptEvidence.stopReason ? ` (${attemptEvidence.stopReason})` : ""}.`);
           if (receipt.invalidProposal) {
             attempts.push({ ...attemptEvidence, result: "invalid_proposal", validation: receipt.invalidProposal });
             feedback = "The previous proposal had an invalid edit format. Use a distinct EDIT first-last header for each replacement and put just the replacement lines in a closed Markdown code fence.";
@@ -254,7 +254,7 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
               await writeFile(join(candidateRoot, policy.sourcePath), original);
               session = undefined;
               feedback = `The last edit changed ${error.changedLines} lines, above the approved limit of ${policy.maxChangedLines}, and was discarded. Make a smaller targeted patch from the original source.`;
-              console.log("The candidate exceeded the approved changed-line limit and was discarded.");
+              console.error("The candidate exceeded the approved changed-line limit and was discarded.");
               continue;
             }
             attempts.push({
@@ -281,12 +281,12 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
             feedback = testResult === "different_failure"
               ? "The last edit introduced a different test failure and was discarded. Start from the original source and preserve its other behavior."
               : "The same protected assertion is still failing. Review the full scope of the maintainer observation and correct the candidate.";
-            console.log(`Protected test result: ${testResult}.`);
+            console.error(`Protected test result: ${testResult}.`);
             continue;
           }
           if (!completed) {
             await writeFile(sourceFile, original);
-            console.log("The protected test passed; waiting for the completed Tirion receipt.");
+            console.error("The protected test passed; waiting for the completed Tirion receipt.");
             feedback = "The protected test passed. The edit is verified. Do not make any additional edits; finish the turn.";
             continue;
           }

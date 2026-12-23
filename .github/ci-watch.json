@@ -1,0 +1,7 @@
+[
+  {
+    "repository": "Aditya030207/ci-night-doctor",
+    "workflow": "sample-ci.yml",
+    "branch": "main"
+  }
+]

@@ -18,6 +18,7 @@
     "repair:demo": "node scripts/shipping-repair.mjs",
     "repair:repo": "node scripts/repository-repair.mjs",
     "review:repo": "node scripts/review-repository-draft.mjs",
+    "watch:ci": "node scripts/watch-ci.mjs",
     "shift": "node scripts/shift.mjs",
     "shift:mac": "sh scripts/shift-on-mac.sh"
   },

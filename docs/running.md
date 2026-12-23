@@ -99,7 +99,29 @@ This adapter is for trusted local repositories and npm commands that the maintai
 
 Run `npm run test:repository` to exercise the repository policy, workspace boundaries and protected verification without a paid AI key.
 
-### Review a repository repair draft
+## Watch multiple repositories for failed CI
+
+The **Approved repository CI watch** GitHub Actions workflow runs hourly from 12:30 to 4:30 AM IST and is also available on demand. The [default watchlist](../.github/ci-watch.json) tracks CI Night Doctor's `main` branch. Each run publishes a job summary and JSON receipt. A completed failed push run is queued only when it matches the named workflow and the current branch commit. Cancelled, pending, outdated and unavailable results are reported separately.
+
+Run the same scan locally without starting a model.
+
+```sh
+npm run watch:ci
+```
+
+To opt in to a wider scan, copy the watchlist to a separate JSON file, add the repository, workflow and branch for each approved target, and run `npm run watch:ci -- /path/to/watchlist.json`. Use up to eight targets. To opt in on the hosted schedule, update the checked-in watchlist.
+
+For a trusted local checkout and a maintainer-approved functional regression, copy the watchlist outside the repository and add a `repairManifest` path to the relevant target. Use the pinned repair policy described above and run `npm run watch:ci -- /path/to/watchlist.json --repair`. Run one instance per watchlist. Before calling Omega and Tirion, the scanner rechecks the failing revision against the repair policy. The case name stays the same across CI reruns for that repository, branch, workflow and commit. The existing checkpoint and protected tests apply, and a successful result leaves a local patch for review.
+
+The hosted watcher only observes GitHub CI. Local repair requires an approved checkout and test policy, and publishing the draft remains a maintainer step. Use the verifier below for full CI and SonarQube on that exact draft.
+
+The repository test suite includes a fast watcher-to-repair check. It uses scripted GitHub and model responses to exercise the real command, scheduler, protected test runs, and checkpoint reuse without starting Ollama.
+
+```sh
+node --test --test-name-pattern='watch command' scripts/repository-repair.test.mjs
+```
+
+## Review a repository repair draft
 
 Run `npm run review:repo -- /absolute/path/to/review.json` after publishing the verified patch to a draft. The JSON policy contains `repository` (owner/name), `pullRequest` (number), `baseline` (the tested commit), `head` (the draft commit), `sourcePath`, `candidateSha256` (from the repair receipt), `workflow` (the full CI workflow filename), and `sonarProject` (the bound SonarQube Cloud project key). The command uses public GitHub and SonarQube evidence. Set `NIGHT_SHIFT_GITHUB_TOKEN` to a GitHub read token if the public API quota is insufficient.
 
