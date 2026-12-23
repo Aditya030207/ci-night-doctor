@@ -5,6 +5,7 @@ const workflowPattern = /^[a-z0-9][a-z0-9_.-]{0,99}\.ya?ml$/i;
 const branchPattern = /^[a-z0-9][a-z0-9_./-]{0,119}$/i;
 const revisionPattern = /^[a-f0-9]{40}(?![\s\S])/;
 const lineBreak = /[\r\n\u2028\u2029]/;
+const rateLimitMessage = "GitHub API rate limit reached";
 
 export function validateWatchTargets(targets) {
   if (!Array.isArray(targets) || targets.length < 1 || targets.length > 8) {
@@ -30,11 +31,18 @@ export function validateWatchTargets(targets) {
 
 async function readGitHub(path) {
   const headers = { Accept: "application/vnd.github+json", "User-Agent": "CI-Night-Doctor" };
-  if (process.env.NIGHT_SHIFT_GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.NIGHT_SHIFT_GITHUB_TOKEN}`;
+  const { GITHUB_REPOSITORY, GITHUB_TOKEN, NIGHT_SHIFT_GITHUB_TOKEN } = process.env;
+  const currentRepo = GITHUB_REPOSITORY && path.toLowerCase().startsWith(`/repos/${GITHUB_REPOSITORY.toLowerCase()}/`);
+  const token = NIGHT_SHIFT_GITHUB_TOKEN || (currentRepo && GITHUB_TOKEN);
+  if (token) headers.Authorization = `Bearer ${token}`;
   const response = await fetch(`https://api.github.com${path}`, {
     headers, redirect: "error", signal: AbortSignal.timeout(15_000),
   });
-  if (!response.ok) throw new Error("GitHub CI evidence was unavailable.");
+  if (!response.ok) {
+    const limited = response.status === 429 || (response.status === 403 &&
+      (response.headers.get("x-ratelimit-remaining") === "0" || response.headers.has("retry-after")));
+    throw new Error(limited ? rateLimitMessage : "GitHub CI evidence was unavailable.");
+  }
   return response.json();
 }
 
@@ -66,8 +74,9 @@ async function inspectTarget({ repository, workflow, branch }, read) {
     if (run.conclusion !== "failure") return { ...evidence, status: "inconclusive" };
     const digest = createHash("sha256").update(JSON.stringify([repository.toLowerCase(), workflow, branch, revision])).digest("hex");
     return { ...evidence, status: "queued", caseId: `watch-${digest.slice(0, 48)}` };
-  } catch {
-    return { ...target, status: "unavailable" };
+  } catch (error) {
+    const limited = error?.message === rateLimitMessage;
+    return { ...target, status: "unavailable", ...(limited && { reason: rateLimitMessage }) };
   }
 }
 
@@ -86,8 +95,8 @@ const labels = {
 
 export function renderWatchSummary(rows) {
   const header = ["# CI watch handover", "", "| Repository | Branch | Workflow | Result |", "| --- | --- | --- | --- |"];
-  const results = rows.map(({ repository, branch, workflow, revision, runUrl, status }) => {
-    const result = `${labels[status]}${revision ? ` · \`${revision.slice(0, 7)}\`` : ""}`;
+  const results = rows.map(({ repository, branch, workflow, revision, runUrl, status, reason }) => {
+    const result = `${reason ?? labels[status]}${revision ? ` · \`${revision.slice(0, 7)}\`` : ""}`;
     return `| ${repository} | \`${branch}\` | \`${workflow}\` | ${runUrl ? `[${result}](${runUrl})` : result} |`;
   });
   return [...header, ...results, "", "Queued cases need a matching approved local repair policy. The hosted watcher reads CI metadata only.", ""].join("\n");

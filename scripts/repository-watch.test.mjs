@@ -62,6 +62,37 @@ test("reports service errors separately from a working repository's result", asy
   assert.deepEqual(rows.map(row => row.status), ["unavailable", "queued"]);
 });
 
+test("limits the Actions credential to its own repository and reports rate limits", async (t) => {
+  const previous = {
+    GITHUB_REPOSITORY: process.env.GITHUB_REPOSITORY,
+    GITHUB_TOKEN: process.env.GITHUB_TOKEN,
+    NIGHT_SHIFT_GITHUB_TOKEN: process.env.NIGHT_SHIFT_GITHUB_TOKEN,
+  };
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  process.env.GITHUB_REPOSITORY = a.repository;
+  process.env.GITHUB_TOKEN = "fixture-token";
+  delete process.env.NIGHT_SHIFT_GITHUB_TOKEN;
+  const requests = t.mock.method(globalThis, "fetch", async (url, { headers }) => {
+    const { pathname, search } = new URL(url);
+    if (pathname.startsWith(`/repos/${a.repository}/`)) {
+      assert.equal(headers.Authorization, "Bearer fixture-token");
+      return Response.json(readFor(a)(pathname + search));
+    }
+    assert.equal(headers.Authorization, undefined);
+    return new Response(null, { status: 403, headers: { "X-RateLimit-Remaining": "0" } });
+  });
+  const rows = await scanWatchTargets([a, b]);
+  assert.equal(requests.mock.callCount(), 4);
+  assert.deepEqual(rows.map(row => row.status), ["queued", "unavailable"]);
+  assert.equal(rows[1].reason, "GitHub API rate limit reached");
+  assert.match(renderWatchSummary(rows), /GitHub API rate limit reached/);
+});
+
 test("rejects out-of-scope target names and duplicate targets", () => {
   for (const entry of [
     { ...a, repository: "https://example.com/owner/first" },
