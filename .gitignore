@@ -10,6 +10,7 @@ runs/
 !/runs/submission/hosted-shift.jsonl
 !/runs/submission/restart.jsonl
 !/runs/submission/life-admin-repair.json
+!/runs/submission/watch-batch.json
 coverage/
 .omega/
 .scannerwork/

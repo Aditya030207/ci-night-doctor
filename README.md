@@ -103,6 +103,8 @@ To watch multiple repositories, save a separate JSON watchlist and pass it with 
 
 Cases keep the same ID across scans of the same failing commit. Repair is opt-in and saves a local patch for review. See the [watch and repair guide](docs/running.md#watch-multiple-repositories-for-failed-ci) for setup.
 
+A [live two-repository replay](docs/judges.md#live-multi-repository-replay) verified both candidates and reused both results on rescan. It also shows why a passing local patch cannot inherit CI or SonarQube approval from a different draft.
+
 [Full repair history](docs/repair-follow-up.md) · [Repository map](docs/repository-map.md) · [Build journal](docs/build-journal.md) · [Security](SECURITY.md)
 
 Built for [WeMakeDevs Night Shift](https://www.wemakedevs.org/hackathons/nightshift) with Tirion, Omega and SonarQube. MIT licensed.
