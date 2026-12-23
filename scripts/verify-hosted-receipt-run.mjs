@@ -18,4 +18,5 @@ assert.equal(previous.head_repository?.full_name, GITHUB_REPOSITORY);
 assert.equal(previous.event, "workflow_dispatch");
 assert.equal(previous.status, "completed");
 assert.equal(previous.conclusion, "success");
-console.log(`Reviewing immutable repair artifacts from successful run ${RECEIPT_RUN} at ${previous.head_sha}.`);
+assert.match(previous.head_sha, /^[a-f0-9]{40}$/);
+console.log("Repair artifact provenance verified.");
