@@ -1,0 +1,40 @@
+[
+  {
+    "repository": "Aditya030207/ci-night-doctor",
+    "branch": "nightshift-case/free-shipping-threshold",
+    "workflow": "sample-ci.yml",
+    "checkout": "fixtures/shipping",
+    "draft": 1,
+    "draftHead": "7d8a1c58ebf594c5aa001e0d30b4950bda35a234",
+    "sonarProject": "Aditya030207_ci-night-doctor",
+    "policy": {
+      "revision": "00936b8b792c8d8e48d35b64a6f5974c6c734fd3",
+      "sourcePath": "sample/src/quote.mjs",
+      "protectedPaths": ["sample/test/quote.test.mjs"],
+      "testArgs": ["test"],
+      "failureNeedle": "feeCents: 499",
+      "successNeedle": "pass 5",
+      "observation": "Standard domestic shipping still charges a fee at the intended free shipping minimum of 5000 cents. Preserve neighboring cases and other shipping rules.",
+      "maxChangedLines": 4
+    }
+  },
+  {
+    "repository": "Aditya030207/life-admin-dashboard",
+    "branch": "ci-night-doctor/year-zero-baseline",
+    "workflow": "ci.yml",
+    "checkout": "fixtures/life-admin",
+    "draft": 5,
+    "draftHead": "eaaf246f7a475bad304eecc7a05dcbeeccfaf8bd",
+    "sonarProject": "Aditya030207_life-admin-dashboard",
+    "policy": {
+      "revision": "bd36833b28d0bdf0992a6e115c6af887b8d2aaec",
+      "sourcePath": "src/domain.ts",
+      "protectedPaths": ["tests/domain.test.ts"],
+      "testArgs": ["test", "--", "--testNamePattern", "rejects year zero outside the supported calendar range"],
+      "failureNeedle": "expected true to be false",
+      "successNeedle": "1 passed",
+      "observation": "The due date validator accepts year 0000. Dates in the supported calendar run from year 0001 through 9999 inclusive. Preserve the existing calendar validation.",
+      "maxChangedLines": 8
+    }
+  }
+]

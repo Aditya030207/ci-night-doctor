@@ -1,0 +1,116 @@
+name: Two-repository hosted repair shift
+run-name: Two-repository repair shift (${{ inputs.mode || 'full' }})
+
+on:
+  push:
+    branches: [nightshift-case/hosted-two-repository-shift]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Run for six hours ten minutes or verify a short pilot
+        type: choice
+        options: [full, pilot]
+        default: full
+
+permissions:
+  actions: read
+  checks: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: two-repository-hosted-shift
+  cancel-in-progress: false
+
+jobs:
+  first:
+    name: Discover failures, repair, and monitor
+    if: github.repository == 'Aditya030207/ci-night-doctor'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 335
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 00936b8b792c8d8e48d35b64a6f5974c6c734fd3
+          path: fixtures/shipping
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Aditya030207/life-admin-dashboard
+          ref: bd36833b28d0bdf0992a6e115c6af887b8d2aaec
+          path: fixtures/life-admin
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - name: Install locked dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix fixtures/shipping
+          npm ci --ignore-scripts --prefix fixtures/life-admin
+      - run: bash scripts/setup-hosted-shift.sh
+      - name: Run the approved repairs
+        env:
+          MODE: ${{ inputs.mode || 'full' }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/hosted-repair-shift.mjs repair "$MODE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: verified-repair-results
+          path: |
+            runs/hosted-repair-batch/repairs.json
+            runs/hosted-repair-batch/candidate-*.patch
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Watch CI and SonarQube during the first window
+        env:
+          MODE: ${{ inputs.mode || 'full' }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/hosted-repair-shift.mjs first "$MODE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: first-review-window
+          path: |
+            runs/hosted-repair-batch/repairs.json
+            runs/hosted-repair-batch/window.json
+            runs/hosted-repair-batch/events.jsonl
+          if-no-files-found: warn
+          retention-days: 14
+
+  last:
+    name: Resume monitoring and publish the Morning Report
+    needs: first
+    runs-on: ubuntu-22.04
+    timeout-minutes: 230
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: bash scripts/setup-hosted-shift.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: first-review-window
+          path: runs/hosted-repair-batch
+      - name: Restore verified repairs and finish the shift
+        env:
+          MODE: ${{ inputs.mode || 'full' }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/hosted-repair-shift.mjs last "$MODE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: morning-report-and-run-log
+          path: |
+            runs/hosted-repair-batch/morning-report.md
+            runs/hosted-repair-batch/events.jsonl
+          if-no-files-found: warn
+          retention-days: 14
