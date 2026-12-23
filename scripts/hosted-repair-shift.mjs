@@ -17,7 +17,7 @@ const [stage, mode = "full"] = process.argv.slice(2);
 assert.ok(["repair", "first", "last"].includes(stage) && ["repair", "pilot", "full"].includes(mode));
 const minute = 60_000;
 const duration = mode === "pilot" ? minute : 185 * minute;
-const interval = mode === "pilot" ? 20_000 : 15 * minute;
+const interval = mode === "pilot" ? minute : 15 * minute;
 const emit = (event, details = {}) => {
   recordProgress(state, { event, ...details });
   console.log(event, details.check ?? "");
