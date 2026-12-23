@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { loadRepairPolicy } from "../src/repository-policy.mjs";
 import { prepareRepositoryRepair } from "../src/repository-repair.mjs";
 
-async function fixture(t, { largeSource = false, testSource } = {}) {
+async function fixture(t, { largeSource = false, testSource, buildSource } = {}) {
   const root = await realpath(await mkdtemp(join(tmpdir(), "repository-repair-test-")));
   t.after(() => rm(root, { recursive: true, force: true }));
   const repoRoot = join(root, "repo");
@@ -19,7 +19,7 @@ async function fixture(t, { largeSource = false, testSource } = {}) {
   await writeFile(join(repoRoot, ".gitignore"), "node_modules/\n");
   await writeFile(join(repoRoot, "package.json"), JSON.stringify({
     name: "repair-fixture", private: true, type: "module",
-    scripts: { test: "node --test --test-reporter=tap tests/quote.test.js" },
+    scripts: { test: "node --test --test-reporter=tap tests/quote.test.js", ...(buildSource ? { build: "node build.mjs" } : {}) },
   }));
   await writeFile(join(repoRoot, "package-lock.json"), '{"name":"repair-fixture","lockfileVersion":3,"packages":{}}');
   const sourcePath = "src/quote.js";
@@ -28,6 +28,7 @@ async function fixture(t, { largeSource = false, testSource } = {}) {
   const protectedPath = "tests/quote.test.js";
   const protectedTest = testSource ?? 'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { fee } from "../src/quote.js";\nconsole.log("Unapproved fixture log text");\ntest("fee", () => assert.equal(fee(), 0));\n';
   await writeFile(join(repoRoot, protectedPath), protectedTest);
+  if (buildSource) await writeFile(join(repoRoot, "build.mjs"), buildSource);
   const git = (...args) => execFileSync("git", args, { cwd: repoRoot, encoding: "utf8" });
   git("init", "--quiet", "--template=");
   git("add", ".");
@@ -202,7 +203,7 @@ test("a new failure resets the candidate and records both attempts", async (t) =
       assert.equal(session, undefined);
       assert.equal(await readFile(join(workspace, config.sourcePath), "utf8"), f.original);
       assert.ok(feedback.includes(JSON.stringify(config.failureNeedle)));
-      assert.doesNotMatch(feedback, /Unapproved fixture log text|replacement failure/);
+      assert.doesNotMatch(feedback, /Unapproved fixture log text/);
       if (edits++ === 0) return editor('export const fee = () => { throw new Error("replacement failure"); };\n')(config, workspace);
       assert.match(feedback, /different test failure and was discarded/);
       return editor("export const fee = () => 0;\n")(config, workspace);
@@ -371,4 +372,32 @@ console.log(JSON.stringify({
     { result: "passed", validation: undefined },
   ]);
   assert.equal(await readFile(join(f.repoRoot, policy.sourcePath), "utf8"), f.original);
+});
+
+
+test("build preflight retries with source compiler locations while withholding raw logs", async (t) => {
+  const f = await fixture(t, { buildSource: `import { readFileSync } from "node:fs";
+if (readFileSync("src/quote.js", "utf8").includes("broken")) {
+  console.error("Unapproved build log text");
+  console.error("src/quote.js(2,16): error TS1109: Expression expected.");
+  process.exit(2);
+}
+` });
+  const policy = await f.load();
+  let calls = 0;
+  const edit = async (config, workspace, _home, _session, feedback) => {
+    assert.doesNotMatch(feedback, /Unapproved (?:fixture|build) log text/);
+    assert.equal(await readFile(join(workspace, config.sourcePath), "utf8"), f.original);
+    if (calls++ === 0) return editor("export const fee = () => 0;\nconst broken = ;\n")(config, workspace);
+    assert.match(feedback, /TS1109/);
+    assert.match(feedback, /"line":2/);
+    assert.match(feedback, /const broken =/);
+    return editor("export const fee = () => 0;\n")(config, workspace);
+  };
+  const worker = await prepareRepositoryRepair(policy, { edit, buildPreflight: true });
+  assert.notEqual(worker.key, (await prepareRepositoryRepair(policy, { edit })).key);
+  const result = await worker.run();
+  assert.equal(result.status, "verified", result.reason);
+  assert.deepEqual(result.attempts.map(attempt => attempt.result), ["build_failed", "passed"]);
+  assert.match(result.diagnostics[0].output, /Unapproved build log text/);
 });

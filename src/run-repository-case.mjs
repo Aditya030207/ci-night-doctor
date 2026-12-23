@@ -5,12 +5,12 @@ import { loadRepairPolicy } from "./repository-policy.mjs";
 import { prepareRepositoryRepair } from "./repository-repair.mjs";
 import { openCaseDirectory, runLocalCase } from "./workflow.mjs";
 
-export async function runRepositoryRepairCase({ manifestPath, caseId, revision }) {
+export async function runRepositoryRepairCase({ manifestPath, caseId, revision, buildPreflight = false }) {
   const policy = await loadRepairPolicy(manifestPath);
   if (revision && policy.revision !== revision) {
     return { reused: false, repair: { status: "held", reason: "The approved policy targets a different commit." } };
   }
-  const repairRepository = await prepareRepositoryRepair(policy);
+  const repairRepository = await prepareRepositoryRepair(policy, { buildPreflight });
   const result = await runLocalCase({ observation: policy.observation, caseId, repairRepository });
   const { patch, ...receipt } = result.repair;
   if (receipt.status === "verified") {

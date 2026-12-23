@@ -10,7 +10,7 @@ The original LifeAdmin candidate has source SHA-256 `8fa27dd404ada8242c2b9eded70
 
 ## Qualification and review
 
-Fresh candidates must pass full `npm test`; LifeAdmin must also pass `npm run build`. These run in disposable trusted checkouts after generation, with the candidate digest and tracked source scope rechecked after every command. A unit-green/build-red regression test covers the historical failure class.
+Fresh candidates must pass full `npm test`; LifeAdmin must also pass `npm run build`. Its trusted build preflight can return bounded compiler locations for the approved source and the model's own rejected source-only patch to the next attempt. Raw protected-test logs stay outside editor prompts. These run in disposable trusted checkouts after generation, with the candidate digest and tracked source scope rechecked after every command. A unit-green/build-red regression test covers the historical failure class.
 
 The workflow has three explicit modes:
 

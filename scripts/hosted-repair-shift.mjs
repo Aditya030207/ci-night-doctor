@@ -57,7 +57,9 @@ async function repairBatch() {
   }
   const pending = rows.map(row => reused.has(row.caseId) ? { ...row, status: "passed" } : row);
   const repairs = await repairWatchTargets(targets, pending, async (approval) => {
-    const result = await runRepositoryRepairCase(approval);
+    const config = cases[rows.findIndex(row => row.caseId === approval.caseId)];
+    const buildPreflight = config.qualificationCommands.some(args => args[0] === "run" && args[1] === "build");
+    const result = await runRepositoryRepairCase({ ...approval, buildPreflight });
     generations.set(approval.caseId, result.repair);
     if (result.repair.status === "verified") candidates.set(approval.caseId, result.repair.candidateSha256);
     return result;

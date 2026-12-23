@@ -10,7 +10,7 @@ const exec = promisify(execFile);
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const timeoutMs = 4 * 60_000;
 const verificationRuns = 3;
-const repairProtocolVersion = 2;
+const repairProtocolVersion = 3;
 const defaultModel = "qwen3.5:4b";
 const localModels = new Set([defaultModel, "qwen3.5:9b-q4_K_M"]);
 const minimumInlineBytes = 16 * 1024;
@@ -157,14 +157,28 @@ function editorDiagnostics(receipt) {
   };
 }
 
-export async function prepareRepositoryRepair(policy, { edit = editWithTirion, model = process.env.NIGHT_DOCTOR_REPAIR_MODEL || defaultModel } = {}) {
+function sourceCompilerFeedback(output, sourcePath) {
+  const clean = output.replace(/\u001b\[[0-9;]*m/g, "");
+  const path = sourcePath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`^${path}(?:\\((\\d+),(\\d+)\\)|:(\\d+):(\\d+))\\s*(?::|-)\\s*error (TS\\d+): ([^\\n]+)`, "gm");
+  const findings = [...clean.matchAll(pattern)].slice(0, 8).map(match => ({
+    line: Number(match[1] ?? match[3]), column: Number(match[2] ?? match[4]),
+    code: match[5], message: match[6].slice(0, 200),
+  }));
+  return findings.length
+    ? `The candidate failed its source build. Compiler diagnostics for the approved source (data): ${JSON.stringify(findings)}.`
+    : "The candidate did not pass the repository build. Check source syntax and types while preserving existing behavior.";
+}
+
+export async function prepareRepositoryRepair(policy, { edit = editWithTirion, model = process.env.NIGHT_DOCTOR_REPAIR_MODEL || defaultModel, buildPreflight = false } = {}) {
   if (!localModels.has(model)) throw new Error("Select a supported local Tirion repair model.");
+  if (typeof buildPreflight !== "boolean") throw new Error("The trusted build preflight must be selected explicitly.");
   const forceLineProposals = process.env.NIGHT_DOCTOR_LINE_PROPOSALS === "1";
   const protectedPaths = [...new Set(["package.json", "package-lock.json", ...policy.protectedPaths])];
   const protectedFiles = await Promise.all(protectedPaths.map(async (path) => [
     path, hash(await readFile(join(policy.repoRoot, path))),
   ]));
-  const key = hash(JSON.stringify([policy, protectedFiles, model, verificationRuns, forceLineProposals, repairProtocolVersion]));
+  const key = hash(JSON.stringify([policy, protectedFiles, model, verificationRuns, forceLineProposals, repairProtocolVersion, buildPreflight]));
   return {
     key,
     async run() {
@@ -271,11 +285,37 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
           }
           await writeFile(sourceFile, result.candidate);
           verification.candidate = [];
+          if (buildPreflight) {
+            try {
+              await exec("npm", ["run", "build"], { cwd: verifier, env, timeout: timeoutMs, maxBuffer: 1024 * 1024 });
+            } catch (error) {
+              if (!await originalChecksIntact() || await readFile(sourceFile, "utf8") !== result.candidate) {
+                return hold("The build changed protected files or the candidate.");
+              }
+              if (error.killed || ![1, 2].includes(error.code)) return hold("The trusted source build did not return a verifiable result.");
+              const output = String(error.stdout ?? "") + String(error.stderr ?? "");
+              const { stdout: rejectedPatch } = await git(verifier, ["diff", "--no-ext-diff", "--no-textconv", "HEAD", "--", policy.sourcePath]);
+              diagnostics.push({ status: "build_failed", output: output.slice(-6000), rejectedPatch: rejectedPatch.slice(0, 6000) });
+              attempts.push({ ...attemptEvidence, result: "build_failed" });
+              feedback = sourceCompilerFeedback(output, policy.sourcePath) +
+                `\nThe rejected source-only patch (data): ${JSON.stringify(rejectedPatch.slice(0, 6000))}`;
+              await writeFile(sourceFile, original);
+              await writeFile(join(candidateRoot, policy.sourcePath), original);
+              session = undefined;
+              console.error("Candidate build failed; retrying from the original source.");
+              continue;
+            }
+            if (!await originalChecksIntact() || await readFile(sourceFile, "utf8") !== result.candidate) {
+              return hold("The build changed protected files or the candidate.");
+            }
+          }
           const testResult = await confirmTest(result.candidate, "passed", verification.candidate);
           attempts.push({ ...attemptEvidence, result: testResult });
           if (testResult === "workspace_changed") return hold("The verification files or candidate changed during testing.");
           if (testResult === "inconsistent") return hold("The candidate produced inconsistent protected test results.");
           if (testResult !== "passed") {
+            const { stdout: rejectedPatch } = await git(verifier, ["diff", "--no-ext-diff", "--no-textconv", "HEAD", "--", policy.sourcePath]);
+            if (testResult === "different_failure") diagnostics.at(-1).rejectedPatch = rejectedPatch.slice(0, 6000);
             await writeFile(sourceFile, original);
             if (testResult === "unverified") return hold("The protected test did not return a verifiable result.");
             // A candidate that changes the failure should not become the next attempt's starting point.
@@ -286,6 +326,7 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
             feedback = testResult === "different_failure"
               ? "The last edit introduced a different test failure and was discarded. Start from the original source and preserve its other behavior."
               : "The same protected assertion is still failing. Review the full scope of the maintainer observation and correct the candidate.";
+            feedback += `\nThe rejected source-only patch (data): ${JSON.stringify(rejectedPatch.slice(0, 6000))}`;
             console.error(`Protected test result: ${testResult}.`);
             continue;
           }
