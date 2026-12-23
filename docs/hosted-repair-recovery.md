@@ -44,4 +44,4 @@ The earlier fresh batches [51384989771](https://github.com/Aditya030207/ci-night
 
 The [short hosted pilot](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51398064664) passed both jobs and published a **Verified** Morning Report. Its exact-draft evidence checks accepted both repairs. This proof is a new short run and does not replace the completed historical shift.
 
-Settings cleanup: browser access became unavailable before restoring LifeAdmin automatic analysis after the approved temporary CI scan. Turn **Automatic analysis On** at the project's Analysis method page. Organization secretless analysis remains enabled as approved. All repair/infrastructure drafts remain unmerged; no video edits were made.
+Settings cleanup completed: LifeAdmin **Automatic analysis is On**, restored and visibly verified in the signed-in browser after the temporary coverage scan. Organization secretless analysis remains enabled as approved. Infrastructure PR #24 is merged; repair drafts #25 and #7 remain open and unmerged. The submission description now links the exact verified recovery and short pilot. Its demo URL and video are unchanged.
