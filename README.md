@@ -88,7 +88,7 @@ Generate the browsable archive with `npm run report:archive`; open `docs/shift-r
 
 Early attempts at the two-route Life Admin repair were held. A stronger model through Tirion eventually generated an independently verified patch from the same short description. The initial SonarQube scan had no coverage data. Rerunning the unchanged protected browser tests with measurement produced the passing coverage report.
 
-The reusable adapter currently requires a trusted Node.js repository and a maintainer-approved test contract. It produces the repair receipt and patch for a human to publish. Automatic discovery and publication across arbitrary repositories remain future work.
+The [CI watch](docs/running.md#watch-multiple-repositories-for-failed-ci) queues failed workflows across an explicit list of public repositories. Repair requires a trusted Node.js checkout and a maintainer-approved test contract for the detected commit. The adapter produces a receipt and a local patch for a maintainer to publish.
 
 [Full repair history](docs/repair-follow-up.md) · [Repository map](docs/repository-map.md) · [Build journal](docs/build-journal.md) · [Security](SECURITY.md)
 

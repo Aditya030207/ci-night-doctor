@@ -1,0 +1,12 @@
+[
+  {
+    "repository": "Aditya030207/ci-night-doctor",
+    "workflow": "sample-ci.yml",
+    "branch": "main"
+  },
+  {
+    "repository": "Aditya030207/life-admin-dashboard",
+    "workflow": "ci.yml",
+    "branch": "main"
+  }
+]
