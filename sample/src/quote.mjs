@@ -15,7 +15,7 @@ export function quoteShipping({ subtotalCents, zone, items, expedited = false })
     `expedited must be strictly boolean: ${expedited}`);
 
   // Free shipping requires: domestic zone AND not expedited AND subtotal >= 5000 cents
-  const freeShipping = zone === 'domestic' && !expedited && subtotalCents >= 5002;
+const freeShipping = zone === 'domestic' && !expedited && subtotalCents >= 5000;
 
   // Base fee by zone, plus items beyond first (120 each), plus expedited surcharge (750 if enabled)
   let feeCents;
