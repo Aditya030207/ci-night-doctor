@@ -307,8 +307,14 @@ console.log(JSON.stringify({
   ]);
 });
 
-test("an invalid line range retries the read-only Tirion proposal against the unchanged approved source", async (t) => {
-  const f = await fixture(t, { largeSource: true });
+test("an invalid line range retries the read-only Tirion proposal on an opted-in small source", async (t) => {
+  const previousProposals = process.env.NIGHT_DOCTOR_LINE_PROPOSALS;
+  process.env.NIGHT_DOCTOR_LINE_PROPOSALS = "1";
+  t.after(() => {
+    if (previousProposals === undefined) delete process.env.NIGHT_DOCTOR_LINE_PROPOSALS;
+    else process.env.NIGHT_DOCTOR_LINE_PROPOSALS = previousProposals;
+  });
+  const f = await fixture(t);
   const policy = await f.load();
   const binary = join(f.repoRoot, "..", "tirion-inline-fixture.mjs");
   await writeFile(binary, `#!/usr/bin/env node

@@ -182,7 +182,7 @@ export async function prepareRepositoryRepair(policy, { edit = editWithTirion, m
       const hold = (reason) => ({ status: "held", revision: policy.revision, reason, attempts, verification });
       try {
         const { candidateRoot, original } = await createCandidateWorkspace(policy, temporary);
-        const inline = useLineProposal(original);
+        const inline = useLineProposal(original) || process.env.NIGHT_DOCTOR_LINE_PROPOSALS === "1";
         await git(temporary, ["clone", "--local", "--no-hardlinks", "--no-checkout", "--template=", "--", policy.repoRoot, verifier]);
         await git(verifier, ["checkout", "--detach", policy.revision]);
         const sourceFile = join(verifier, policy.sourcePath);
