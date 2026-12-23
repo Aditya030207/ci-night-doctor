@@ -1,0 +1,46 @@
+name: Verify automatic repair candidate
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        required: true
+        type: string
+      revision:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - id: checks
+        run: npm test && npm run test:replay && npm run test:workflow && npm run test:repository && npm run test:evidence && npm run report:archive:check
+      - run: node scripts/verify-automatic-candidate.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Record a hold when CI fails
+        if: failure()
+        run: |
+          if ! test -f automatic-morning-report.md; then
+            printf '%s\n' '# Good morning from CI Night Doctor' '' '**Held**' '' 'The candidate did not complete CI and exact-revision verification. Review the failed job before using this draft.' > automatic-morning-report.md
+            cat automatic-morning-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: automatic-morning-report
+          path: automatic-morning-report.md
