@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const { RECEIPT_RUN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN } = process.env;
+const { RECEIPT_RUN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN, RECEIPT_MODE } = process.env;
 assert.match(RECEIPT_RUN, /^[1-9][0-9]*$/);
 assert.notEqual(RECEIPT_RUN, GITHUB_RUN_ID);
 const readRun = async (id) => {
@@ -17,6 +17,6 @@ assert.equal(previous.path, ".github/workflows/hosted-repair-shift.yml");
 assert.equal(previous.head_repository?.full_name, GITHUB_REPOSITORY);
 assert.equal(previous.event, "workflow_dispatch");
 assert.equal(previous.status, "completed");
-assert.equal(previous.conclusion, "success");
+assert.ok(previous.conclusion === "success" || RECEIPT_MODE === "repair" && previous.conclusion === "failure");
 assert.match(previous.head_sha, /^[a-f0-9]{40}$/);
 console.log("Repair artifact provenance verified.");

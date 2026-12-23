@@ -4,8 +4,8 @@
     "branch": "nightshift-case/free-shipping-threshold",
     "workflow": "sample-ci.yml",
     "checkout": "fixtures/shipping",
-    "draft": 1,
-    "draftHead": "7d8a1c58ebf594c5aa001e0d30b4950bda35a234",
+    "draft": 25,
+    "draftHead": "5d3de836da1679bf7d05648f1f5f6c5a194bd86c",
     "sonarProject": "Aditya030207_ci-night-doctor",
     "policy": {
       "revision": "00936b8b792c8d8e48d35b64a6f5974c6c734fd3",

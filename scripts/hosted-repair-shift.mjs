@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFile, copyFile, readFile, realpath, writeFile } from "node:fs/promises";
+import { appendFile, copyFile, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { repairWatchTargets, scanWatchTargets } from "../src/ci-watch.mjs";
@@ -34,19 +34,42 @@ async function repairBatch() {
   emit("failures_observed", { rows });
   const candidates = new Map();
   const generations = new Map();
-  const repairs = await repairWatchTargets(targets, rows, async (approval) => {
+  const reused = new Map();
+  if (process.env.REPAIR_RECEIPT_RUN) {
+    const previous = JSON.parse(await readFile(repairFile, "utf8"));
+    assert.equal(previous.results.length, cases.length);
+    for (const [index, row] of previous.results.entries()) {
+      for (const key of ["repository", "workflow", "branch", "revision", "caseId"]) assert.equal(row[key], rows[index][key]);
+      if (row.repair?.status === "verified" && row.repair.qualification?.status === "passed") {
+        assert.match(row.candidateSha256, /^[a-f0-9]{64}$/);
+        assert.deepEqual(row.repair.verification, {
+          baseline: Array(3).fill("expected_failure"), candidate: Array(3).fill("passed"),
+        });
+        reused.set(row.caseId, row.repair);
+        candidates.set(row.caseId, row.candidateSha256);
+        generations.set(row.caseId, row.generation);
+      } else {
+        await rm(join(state, `candidate-${index + 1}.patch`), { force: true });
+      }
+    }
+    await rename(repairFile, join(state, "prior-repairs.json"));
+    emit("verified_candidates_restored", { count: reused.size });
+  }
+  const pending = rows.map(row => reused.has(row.caseId) ? { ...row, status: "passed" } : row);
+  const repairs = await repairWatchTargets(targets, pending, async (approval) => {
     const result = await runRepositoryRepairCase(approval);
     generations.set(approval.caseId, result.repair);
     if (result.repair.status === "verified") candidates.set(approval.caseId, result.repair.candidateSha256);
     return result;
   });
   const results = await Promise.all(rows.map(async (row, index) => {
-    let repair = repairs.find(result => result.caseId === row.caseId);
+    let repair = reused.has(row.caseId) ? { ...reused.get(row.caseId), reused: true }
+      : repairs.find(result => result.caseId === row.caseId);
     const candidateSha256 = candidates.get(row.caseId);
     if (repair?.status === "verified") {
       assert.match(candidateSha256, /^[a-f0-9]{64}$/);
       const patchPath = join(state, `candidate-${index + 1}.patch`);
-      await copyFile(join(openCaseDirectory(row.caseId), "repair.patch"), patchPath);
+      if (!reused.has(row.caseId)) await copyFile(join(openCaseDirectory(row.caseId), "repair.patch"), patchPath);
       const config = cases[index];
       const qualification = await qualifyHostedCandidate({
         repoRoot: await realpath(resolve(config.checkout)), ...config.policy,
@@ -58,7 +81,7 @@ async function repairBatch() {
     }
     return { ...row, repair, candidateSha256, generation: generations.get(row.caseId) };
   }));
-  const receipt = { startedAt, results };
+  const receipt = { startedAt, resumedFrom: process.env.REPAIR_RECEIPT_RUN, results };
   await writeFile(repairFile, JSON.stringify(receipt, null, 2) + "\n", { flag: "wx" });
   emit("repair_batch_saved", { results });
   if (results.some(result => result.repair?.status !== "verified")) process.exitCode = 1;

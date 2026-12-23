@@ -14,11 +14,11 @@ Fresh candidates must pass full `npm test`; LifeAdmin must also pass `npm run bu
 
 The workflow has three explicit modes:
 
-- `repair`: discover the approved failing revisions, generate fresh patches, qualify them, and upload immutable receipts. This is the default.
+- `repair`: discover the approved failing revisions, generate fresh patches, qualify them, and upload immutable receipts. This is the default. With `receipt_run`, it restores only previously qualified cases, replays their three red/three green protected tests plus full checks, and generates fresh repairs for the held cases.
 - `pilot`: monitor two short windows and exercise the runner handoff and Morning Report.
 - `full`: monitor the two 185-minute windows.
 
-After publishing source-only draft commits, bind their exact heads and PR numbers in `.github/hosted-repair-cases.json`. A review run can set `receipt_run` to the successful repair run. The workflow verifies that run's provenance and qualification receipts, then checks each draft's source digest, CI revision and SonarQube evidence. It does not regenerate a different patch while reviewing the saved one.
+After publishing source-only draft commits, bind their exact heads and PR numbers in `.github/hosted-repair-cases.json`. A review run can set `receipt_run` to the successful repair run. The workflow verifies that run's provenance and qualification receipts (review requires a successful batch), then checks each draft's source digest, CI revision and SonarQube evidence. It does not regenerate a different patch while reviewing the saved one.
 
 ```sh
 gh workflow run hosted-repair-shift.yml --repo Aditya030207/ci-night-doctor \

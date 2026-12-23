@@ -17,7 +17,7 @@ async function fixture(t, buildable) {
   await writeFile(join(repoRoot, "package.json"), JSON.stringify({ type: "module", scripts: {
     test: "node protected.mjs", build: "node build.mjs",
   } }));
-  await writeFile(join(repoRoot, "protected.mjs"), "import assert from 'node:assert/strict'; import { answer } from './src/source.mjs'; assert.equal(answer, 42);\n");
+  await writeFile(join(repoRoot, "protected.mjs"), "import assert from 'node:assert/strict'; import { answer } from './src/source.mjs'; assert.equal(answer, 42); console.log('unit passed');\n");
   await writeFile(join(repoRoot, "build.mjs"), "import assert from 'node:assert/strict'; import { output } from './src/source.mjs'; assert.equal(typeof output, 'string');\n");
   const original = "export const answer = 0;\nexport const output = 'valid';\n";
   await writeFile(join(repoRoot, "src/source.mjs"), original);
@@ -46,4 +46,15 @@ test("full qualification requires the tested source digest and preserves the bas
   assert.equal((await qualifyHostedCandidate(policy)).status, "passed");
   await assert.rejects(qualifyHostedCandidate({ ...policy, candidateSha256: "0".repeat(64) }), /strictly equal/);
   assert.equal(await readFile(join(policy.repoRoot, policy.sourcePath), "utf8"), policy.original);
+});
+
+
+test("restored candidates replay three baseline failures and three candidate passes", async (t) => {
+  const policy = await fixture(t, true);
+  const result = await qualifyHostedCandidate({ ...policy, testArgs: ["test"],
+    failureNeedle: "Expected values to be strictly equal", successNeedle: "unit passed" });
+  assert.equal(result.status, "passed");
+  assert.deepEqual(result.verification, {
+    baseline: Array(3).fill("expected_failure"), candidate: Array(3).fill("passed"),
+  });
 });
