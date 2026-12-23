@@ -4,6 +4,21 @@ CI Night Doctor reproduces a shipping regression, hands the repair to Tirion, an
 
 [Watch the submitted demo (2:59.8)](https://youtu.be/-cWBHfImBEA) · [Open the interactive Morning Brief](https://aditya030207.github.io/ci-night-doctor/shift-report.html)
 
+## Latest verified two-repository recovery
+
+**Both exact repair drafts are ready for maintainer review.** The [fresh recovery](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51395079425) qualified both patches; the [short hosted pilot](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51398064664) passed both runner jobs, completed **4/4 Omega handovers**, and published a **Verified** report after **2 active minutes**. This is separate from the six-hour evidence below.
+
+| Case | Exact source-only repair head | Passing CI | SonarQube |
+| --- | --- | --- | --- |
+| [Shipping draft #25](https://github.com/Aditya030207/ci-night-doctor/pull/25) | `5d3de836da1679bf7d05648f1f5f6c5a194bd86c` | [Full PR CI](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51391742319) | [Exact-head gate: OK](https://sonarcloud.io/dashboard?id=Aditya030207_ci-night-doctor&pullRequest=25) |
+| [LifeAdmin draft #7](https://github.com/Aditya030207/life-admin-dashboard/pull/7) | `609a4529f33d5ef4e0e5e54bcf4755cc79a3f3de` | [Full PR CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51397225393) | [Measured scan passed](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51397529369), [new-code coverage: 100%](https://sonarcloud.io/dashboard?id=Aditya030207_life-admin-dashboard&pullRequest=7) |
+
+Each patch reproduced three protected baseline failures and passed three candidate runs; independent qualification replayed both and ran full tests. LifeAdmin also passed the TypeScript/Vite build. The reviewer binds the source digest, original parent, draft head, PR CI and Sonar analysis. Repair drafts remain unmerged. The generated LifeAdmin patch removes the custom invalid-date message, which remains a maintainer-review item.
+
+[Verified Morning Report](../runs/submission/hosted-recovery/morning-report.md) · [Repair receipts](../runs/submission/hosted-recovery/repairs.json) · [Timestamped pilot log](../runs/submission/hosted-recovery/events.jsonl) · [Recovery details and limitations](hosted-repair-recovery.md)
+
+The [completed two-repository six-hour run](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51280610993) recorded **370 active minutes and 28/28 reviews**, but finished **Needs review**. Its original shipping timeout and build-invalid LifeAdmin candidate remain historical holds. Two later held attempts are preserved; the green recovery and pilot above are new runs. Twenty-eight reviews are not twenty-eight repairs.
+
 ## Evidence from the hosted shift
 
 - **Repair** Tirion made the one-line change inside the Omega workflow. The verifier matched the repaired file to the draft revision. [Repair commit](https://github.com/Aditya030207/ci-night-doctor/commit/7d8a1c58ebf594c5aa001e0d30b4950bda35a234) · [Protected shipping checks](https://github.com/Aditya030207/ci-night-doctor/actions/runs/50269518300/job/155047978900) · [Draft SonarQube check](https://github.com/Aditya030207/ci-night-doctor/runs/155048510119)
@@ -50,7 +65,7 @@ A fresh Tirion repair then handled both Overview routes from the original short 
 
 [Structured evidence](../runs/submission/automatic-repair.json) · [Workflow-generated Morning Report](../runs/submission/automatic-morning-report.md). The draft remains unmerged. This repair is a separate event-intake trial from the historical qualifying shift below.
 
-The [new six-hour run](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51280610993) was still monitoring its first window at this snapshot. Its initial shipping attempt held on a Tirion timeout; the Life Admin year-zero candidate passed three protected replays (source digest `8fa27dd404ada8242c2b9eded70e428c961b5b6f6950cffe5c37c2fd7f6e54e4`). These are intermediate results, not a completed six-hour result or exact-head approval of that Life Admin candidate.
+The [completed two-repository shift](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51280610993) recorded 370 active minutes and 28/28 Omega reviews and ended **Needs review**. Shipping's initial edit timed out. The original LifeAdmin candidate passed its focused tests but failed the full TypeScript build and differed from reference draft #5. It remains held. The fresh source-only drafts, full qualification, exact CI/Sonar and passing short pilot are linked at the top of this page. This recovery does not rewrite the original shift.
 
 ## Repeated verification
 

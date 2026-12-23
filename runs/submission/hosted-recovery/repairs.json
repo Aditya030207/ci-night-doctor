@@ -1,0 +1,150 @@
+{
+  "startedAt": "2026-12-23T17:32:20.941Z",
+  "resumedFrom": "51391881077",
+  "results": [
+    {
+      "repository": "Aditya030207/ci-night-doctor",
+      "workflow": "sample-ci.yml",
+      "branch": "nightshift-case/free-shipping-threshold",
+      "revision": "00936b8b792c8d8e48d35b64a6f5974c6c734fd3",
+      "runUrl": "https://github.com/Aditya030207/ci-night-doctor/actions/runs/50268830956",
+      "status": "queued",
+      "caseId": "watch-a372d7b782164cd4fb4e0bf5fdb33d522dd9b2d51bd2e030",
+      "repair": {
+        "caseId": "watch-a372d7b782164cd4fb4e0bf5fdb33d522dd9b2d51bd2e030",
+        "status": "verified",
+        "reused": true,
+        "verification": {
+          "baseline": [
+            "expected_failure",
+            "expected_failure",
+            "expected_failure"
+          ],
+          "candidate": [
+            "passed",
+            "passed",
+            "passed"
+          ]
+        },
+        "qualification": {
+          "status": "passed",
+          "checks": [
+            {
+              "command": [
+                "npm",
+                "test"
+              ],
+              "status": "passed"
+            }
+          ],
+          "verification": {
+            "baseline": [
+              "expected_failure",
+              "expected_failure",
+              "expected_failure"
+            ],
+            "candidate": [
+              "passed",
+              "passed",
+              "passed"
+            ]
+          }
+        }
+      },
+      "candidateSha256": "8d8466d9a75eaeff6bb1b16898033455ed964c636f0bab6ecd596ba8102f8ddc"
+    },
+    {
+      "repository": "Aditya030207/life-admin-dashboard",
+      "workflow": "ci.yml",
+      "branch": "ci-night-doctor/year-zero-baseline",
+      "revision": "bd36833b28d0bdf0992a6e115c6af887b8d2aaec",
+      "runUrl": "https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51280186236",
+      "status": "queued",
+      "caseId": "watch-28b717901efa7296165eebf6571f7a6b8a8247f1795c22e4",
+      "repair": {
+        "caseId": "watch-28b717901efa7296165eebf6571f7a6b8a8247f1795c22e4",
+        "status": "verified",
+        "reused": false,
+        "verification": {
+          "baseline": [
+            "expected_failure",
+            "expected_failure",
+            "expected_failure"
+          ],
+          "candidate": [
+            "passed",
+            "passed",
+            "passed"
+          ]
+        },
+        "qualification": {
+          "status": "passed",
+          "checks": [
+            {
+              "command": [
+                "npm",
+                "test"
+              ],
+              "status": "passed"
+            },
+            {
+              "command": [
+                "npm",
+                "run",
+                "build"
+              ],
+              "status": "passed"
+            }
+          ],
+          "verification": {
+            "baseline": [
+              "expected_failure",
+              "expected_failure",
+              "expected_failure"
+            ],
+            "candidate": [
+              "passed",
+              "passed",
+              "passed"
+            ]
+          }
+        }
+      },
+      "candidateSha256": "86e238d7f876ca86af5a4c7dc8e9078a6052f5eef1f2b6633db2c977c7f3d26c",
+      "generation": {
+        "status": "verified",
+        "revision": "bd36833b28d0bdf0992a6e115c6af887b8d2aaec",
+        "model": "qwen3.5:4b",
+        "candidateSha256": "86e238d7f876ca86af5a4c7dc8e9078a6052f5eef1f2b6633db2c977c7f3d26c",
+        "changedLines": 4,
+        "protectedFiles": {
+          "package.json": "5123b2c4557f2b5f98ace97daf815a75a0df4e255f71ee01524c2d39e8c1a20a",
+          "package-lock.json": "5220f52cba3e92565e7fef80b2f70913fc205287487d9bde3ed3a75e70320678",
+          "tests/domain.test.ts": "6a8e5911c102501a6eafcb62e364476e1861a0d5f6a4e563bd029e9410846ab9"
+        },
+        "attempts": [
+          {
+            "attempt": 1,
+            "receipt": "completed",
+            "modelSteps": 1,
+            "deniedTools": 0,
+            "result": "passed"
+          }
+        ],
+        "verification": {
+          "baseline": [
+            "expected_failure",
+            "expected_failure",
+            "expected_failure"
+          ],
+          "candidate": [
+            "passed",
+            "passed",
+            "passed"
+          ]
+        },
+        "diagnostics": []
+      }
+    }
+  ]
+}

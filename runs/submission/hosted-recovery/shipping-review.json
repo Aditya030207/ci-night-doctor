@@ -1,0 +1,9 @@
+{
+  "status": "ready_for_review",
+  "head": "5d3de836da1679bf7d05648f1f5f6c5a194bd86c",
+  "baseline": "00936b8b792c8d8e48d35b64a6f5974c6c734fd3",
+  "candidateSha256": "8d8466d9a75eaeff6bb1b16898033455ed964c636f0bab6ecd596ba8102f8ddc",
+  "draftUrl": "https://github.com/Aditya030207/ci-night-doctor/pull/25",
+  "sonarUrl": "https://sonarcloud.io/dashboard?id=Aditya030207_ci-night-doctor&pullRequest=25",
+  "ciUrl": "https://github.com/Aditya030207/ci-night-doctor/actions/runs/51391742319"
+}
