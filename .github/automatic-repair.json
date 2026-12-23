@@ -2,7 +2,7 @@
   "repository": "Aditya030207/ci-night-doctor",
   "workflow": "sample-ci.yml",
   "branch": "nightshift-case/automatic-repair",
-  "trustedRevision": "origin/main",
+  "trustedRevision": "2b32bdbab60517be0585b6b5d3a64680d3c117ad",
   "sourcePath": "sample/src/quote.mjs",
   "protectedPaths": ["sample/test/quote.test.mjs"],
   "testArgs": ["test"],
