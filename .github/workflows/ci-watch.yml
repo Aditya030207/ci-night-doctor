@@ -32,7 +32,7 @@ jobs:
         with:
           node-version: 24
       - name: Collect public CI evidence
-        run: node scripts/watch-ci.mjs .github/ci-watch.json > ci-watch.json
+        run: node scripts/watch-ci.mjs > ci-watch.json
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Archive the CI watch receipt

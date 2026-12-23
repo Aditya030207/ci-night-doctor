@@ -88,7 +88,20 @@ Generate the browsable archive with `npm run report:archive`; open `docs/shift-r
 
 Early attempts at the two-route Life Admin repair were held. A stronger model through Tirion eventually generated an independently verified patch from the same short description. The initial SonarQube scan had no coverage data. Rerunning the unchanged protected browser tests with measurement produced the passing coverage report.
 
-The [CI watch](docs/running.md#watch-multiple-repositories-for-failed-ci) lists failures at the current commit of each approved branch. Each case has a stable ID across scans. A maintainer can opt in to repair with a trusted Node.js checkout and a test policy for that commit. The worker saves a local patch and a verification receipt for review.
+## Watch CI
+
+Run `npm run watch:ci` to check CI Night Doctor's `main` branch. The scheduled GitHub workflow uses the same [single-repository watchlist](.github/ci-watch.json).
+
+To watch multiple repositories, save a separate JSON watchlist and pass it with `npm run watch:ci -- /path/to/watchlist.json`. Include one entry per repository, branch, and workflow you approve, up to eight entries. This example checks both projects.
+
+```json
+[
+  { "repository": "Aditya030207/ci-night-doctor", "workflow": "sample-ci.yml", "branch": "main" },
+  { "repository": "Aditya030207/life-admin-dashboard", "workflow": "ci.yml", "branch": "main" }
+]
+```
+
+Cases keep the same ID across scans of the same failing commit. Repair is opt-in and saves a local patch for review. See the [watch and repair guide](docs/running.md#watch-multiple-repositories-for-failed-ci) for setup.
 
 [Full repair history](docs/repair-follow-up.md) · [Repository map](docs/repository-map.md) · [Build journal](docs/build-journal.md) · [Security](SECURITY.md)
 

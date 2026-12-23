@@ -101,13 +101,15 @@ Run `npm run test:repository` to exercise the repository policy, workspace bound
 
 ## Watch multiple repositories for failed CI
 
-The **Approved repository CI watch** GitHub Actions workflow runs hourly from 12:30 to 4:30 AM IST and is also available on demand. It reads the public repos and workflow files named in [the watchlist](../.github/ci-watch.json). Each run publishes a job summary and JSON receipt. A completed failed push run is queued only when it matches the named workflow and the current branch commit. Cancelled, pending, outdated and unavailable results are reported separately.
+The **Approved repository CI watch** GitHub Actions workflow runs hourly from 12:30 to 4:30 AM IST and is also available on demand. The [default watchlist](../.github/ci-watch.json) tracks CI Night Doctor's `main` branch. Each run publishes a job summary and JSON receipt. A completed failed push run is queued only when it matches the named workflow and the current branch commit. Cancelled, pending, outdated and unavailable results are reported separately.
 
 Run the same scan locally without starting a model.
 
 ```sh
-npm run watch:ci -- .github/ci-watch.json
+npm run watch:ci
 ```
+
+To opt in to a wider scan, copy the watchlist to a separate JSON file, add the repository, workflow and branch for each approved target, and run `npm run watch:ci -- /path/to/watchlist.json`. Use up to eight targets. To opt in on the hosted schedule, update the checked-in watchlist.
 
 For a trusted local checkout and a maintainer-approved functional regression, copy the watchlist outside the repository and add a `repairManifest` path to the relevant target. Use the pinned repair policy described above and run `npm run watch:ci -- /path/to/watchlist.json --repair`. Run one instance per watchlist. Before calling Omega and Tirion, the scanner rechecks the failing revision against the repair policy. The case name stays the same across CI reruns for that repository, branch, workflow and commit. The existing checkpoint and protected tests apply, and a successful result leaves a local patch for review.
 

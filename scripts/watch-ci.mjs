@@ -1,10 +1,12 @@
 import { appendFile, lstat, readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { renderWatchSummary, scanWatchTargets } from "../src/ci-watch.mjs";
 
-const [config, mode, ...extra] = process.argv.slice(2);
+const defaultConfig = fileURLToPath(new URL("../.github/ci-watch.json", import.meta.url));
+const [config = defaultConfig, mode, ...extra] = process.argv.slice(2);
 if (!config || (mode !== undefined && mode !== "--repair") || extra.length) {
-  console.error("Usage: npm run watch:ci -- <watchlist.json> [--repair]");
+  console.error("Usage: npm run watch:ci [-- <watchlist.json> [--repair]]");
   process.exitCode = 2;
 } else {
   try {
