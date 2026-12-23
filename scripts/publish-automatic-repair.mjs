@@ -8,7 +8,7 @@ const api = async (path, body) => {
   const args = ["api", path];
   if (body) args.push("--method", "POST", "--input", "-");
   const child = await new Promise((resolve, reject) => {
-      const proc = spawn("gh", args, { stdio: ["pipe", "pipe", "pipe"] });
+      const proc = spawn("/usr/bin/gh", args, { stdio: ["pipe", "pipe", "pipe"] });
       let stdout = "", stderr = "";
       proc.stdout.on("data", data => stdout += data);
       proc.stderr.on("data", data => stderr += data);
@@ -49,7 +49,7 @@ try {
       head: branch, base: config.branch, draft: true,
       body: `Tirion generated this patch after the current failed CI was discovered automatically. The unchanged protected test failed three times before the edit and passed three times after it.\n\nCandidate ${commit.sha}. CI and SonarQube verification are pending.\n\nOriginal failure: ${observed.runUrl}`,
     });
-    await exec("gh", ["workflow", "run", "automatic-candidate.yml", "--repo", config.repository, "--ref", branch,
+    await exec("/usr/bin/gh", ["workflow", "run", "automatic-candidate.yml", "--repo", config.repository, "--ref", branch,
       "-f", `draft=${draft.number}`, "-f", `revision=${commit.sha}`, "-f", `digest=${repair.candidateSha256}`]);
     report = { status: "pending_verification", head: commit.sha, draft: draft.html_url, pullRequest: draft.number, candidateSha256: repair.candidateSha256 };
   }
