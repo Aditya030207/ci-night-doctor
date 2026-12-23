@@ -1,0 +1,13 @@
+{
+  "repository": "Aditya030207/ci-night-doctor",
+  "workflow": "sample-ci.yml",
+  "branch": "nightshift-case/automatic-repair",
+  "trustedRevision": "origin/main",
+  "sourcePath": "sample/src/quote.mjs",
+  "protectedPaths": ["sample/test/quote.test.mjs"],
+  "testArgs": ["test"],
+  "failureNeedle": "feeCents:",
+  "successNeedle": "pass 5",
+  "observation": "The approved shipping contract fails. Repair the source so domestic standard shipping is free at 5000 cents and above, charges 499 cents below, and preserves remote, expedited and validation behavior.",
+  "maxChangedLines": 8
+}
