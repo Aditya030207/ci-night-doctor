@@ -1,6 +1,6 @@
 # Good morning from CI Night Doctor
 
-Here's what your CI crew found during the shift.
+Documentation corrected on 28 December 2026, after the 23 December submission deadline. This is a retrospective index of separate recorded runs, not a new qualifying run or a change to the submitted demo. Historical logs and receipts are unchanged.
 
 ## Fresh failure repaired · 23 December 2026
 
@@ -14,7 +14,20 @@ Here's what your CI crew found during the shift.
 
 [Structured evidence](../runs/submission/automatic-repair.json) · [Workflow-generated Morning Report](../runs/submission/automatic-morning-report.md). The draft remains unmerged. This repair is a separate event-intake trial from the historical qualifying shift below.
 
-The [new six-hour run](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51280610993) was still monitoring its first window at this snapshot. Its initial shipping attempt held on a Tirion timeout; the Life Admin year-zero candidate passed three protected replays (source digest `8fa27dd404ada8242c2b9eded70e428c961b5b6f6950cffe5c37c2fd7f6e54e4`). These are intermediate results, not a completed six-hour result or exact-head approval of that Life Admin candidate.
+## Later two-repository shift and separate recovery
+
+The [completed two-repository run 51280610993](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51280610993) recorded **370 active minutes and 28/28 reviews**, but ended **Needs review**. Shipping timed out; the original LifeAdmin candidate passed focused tests but failed TypeScript compilation. Those holds remain historical.
+
+A [fresh recovery run](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51395079425) subsequently qualified both candidates with three red baseline runs, three green candidate runs, full tests and the LifeAdmin build. The [separate short pilot](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51398064664) passed with **2 active minutes and 4/4 handovers**. It does not replace the six-hour evidence.
+
+- Shipping: [draft #25](https://github.com/Aditya030207/ci-night-doctor/pull/25), head `5d3de836da1679bf7d05648f1f5f6c5a194bd86c`, [exact CI](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51391742319), [Sonar gate](https://sonarcloud.io/dashboard?id=Aditya030207_ci-night-doctor&pullRequest=25).
+- LifeAdmin: [draft #7](https://github.com/Aditya030207/life-admin-dashboard/pull/7), head `609a4529f33d5ef4e0e5e54bcf4755cc79a3f3de`, [exact CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51397225393), [measured Sonar scan](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51397529369). The patch removes the custom invalid-date message; maintainer review remains necessary.
+
+[Saved pilot report](../runs/submission/hosted-recovery/morning-report.md) · [Repair receipts](../runs/submission/hosted-recovery/repairs.json) · [Recovery history](hosted-repair-recovery.md)
+
+## Original long shipping shift · run 50513321604
+
+The following sections describe the original long shipping run only. Its final archived review was `ready_for_review` and both Actions jobs succeeded. The separate restart drill is linked from the [judge quickstart](judges.md). These recorded results are not a claim about today's live draft state.
 
 ## One shipping regression repaired
 
@@ -22,7 +35,7 @@ The [new six-hour run](https://github.com/Aditya030207/ci-night-doctor/actions/r
 - The candidate passed all 5 protected shipping tests. The original revision failed 1.
 - **Draft** Ready for human review
 
-## What the latest review found
+## What the original final review found
 
 - GitHub Actions passed on the draft revision.
 - SonarQube passed on the draft revision.
@@ -38,7 +51,7 @@ The [new six-hour run](https://github.com/Aditya030207/ci-night-doctor/actions/r
 - [Repair draft](https://github.com/Aditya030207/ci-night-doctor/pull/1)
 - [SonarQube Cloud project](https://sonarcloud.io/project/overview?id=Aditya030207_ci-night-doctor)
 
-## Overnight activity
+## Original overnight activity
 
 - **Shift** 19 Dec 2026, 10:20 PM to 20 Dec 2026, 4:32 AM IST
 - **Scheduled reviews** 26

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, lstat, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -24,9 +24,16 @@ export async function qualifyHostedCandidate({ repoRoot, revision, sourcePath, c
     await exec("git", ["checkout", "--detach", revision], options);
     await cp(join(repoRoot, "node_modules"), join(options.cwd, "node_modules"), { recursive: true, verbatimSymlinks: true });
     const originalDigest = createHash("sha256").update(await readFile(join(options.cwd, sourcePath))).digest("hex");
+    const originalMode = (await lstat(join(options.cwd, sourcePath))).mode;
     const intact = async (baseline = false) => {
       const { stdout } = await exec("git", ["diff", "--name-only", "HEAD"], options);
       assert.equal(stdout.trim(), baseline ? "" : sourcePath);
+      const source = join(options.cwd, sourcePath);
+      const entry = await lstat(source);
+      assert.ok(entry.isFile() && entry.nlink === 1, "The approved source must remain a regular, unlinked file.");
+      assert.equal(await realpath(source), join(await realpath(options.cwd), sourcePath),
+        "The approved source must not traverse symbolic links.");
+      assert.equal(entry.mode, originalMode, "The approved source mode changed during qualification.");
       assert.equal(createHash("sha256").update(await readFile(join(options.cwd, sourcePath))).digest("hex"), baseline ? originalDigest : candidateSha256);
     };
     const replay = async (baseline) => {

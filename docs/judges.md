@@ -4,6 +4,8 @@ CI Night Doctor reproduces a shipping regression, hands the repair to Tirion, an
 
 [Watch the submitted demo (2:59.8)](https://youtu.be/-cWBHfImBEA) · [Open the interactive Morning Brief](https://aditya030207.github.io/ci-night-doctor/shift-report.html)
 
+> **Post-submission documentation update · 28 December 2026.** Corrections below distinguish recorded runs. They do not change historical logs, the submitted video, or the evidence available by the 23 December deadline.
+
 ## Latest verified two-repository recovery
 
 **Both exact repair drafts are ready for maintainer review.** The [fresh recovery](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51395079425) qualified both patches; the [short hosted pilot](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51398064664) passed both runner jobs, completed **4/4 Omega handovers**, and published a **Verified** report after **2 active minutes**. This is separate from the six-hour evidence below.

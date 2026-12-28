@@ -58,3 +58,20 @@ test("restored candidates replay three baseline failures and three candidate pas
     baseline: Array(3).fill("expected_failure"), candidate: Array(3).fill("passed"),
   });
 });
+
+test("qualification rejects a build replacing the source with an identical symlink", async (t) => {
+  const policy = await fixture(t, true);
+  await writeFile(join(policy.repoRoot, "build.mjs"), `import { readFileSync, writeFileSync, unlinkSync, symlinkSync } from 'node:fs';
+const source = 'src/source.mjs';
+writeFileSync('source-copy.mjs', readFileSync(source));
+unlinkSync(source);
+symlinkSync('../source-copy.mjs', source);
+`);
+  execFileSync("git", ["add", "build.mjs"], { cwd: policy.repoRoot });
+  execFileSync("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "Build replacement fixture"], { cwd: policy.repoRoot });
+  policy.revision = execFileSync("git", ["rev-parse", "HEAD"], { cwd: policy.repoRoot, encoding: "utf8" }).trim();
+  const result = await qualifyHostedCandidate(policy);
+  assert.equal(result.status, "failed");
+  assert.deepEqual(result.checks.map(check => check.status), ["passed", "failed"]);
+  assert.equal(await readFile(join(policy.repoRoot, policy.sourcePath), "utf8"), policy.original);
+});
