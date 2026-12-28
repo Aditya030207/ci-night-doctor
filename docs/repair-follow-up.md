@@ -2,7 +2,7 @@
 
 The original Life Admin Dashboard repair fixed stale search filters in the overview shortcuts. Tirion completed the fix after a focused follow-up, and the same browser test went from red to green. The repair remains in a draft PR. [Draft PR](https://github.com/Aditya030207/life-admin-dashboard/pull/1) · [Failing CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/50603296674) · [Passing CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/50603759074)
 
-The reusable verifier reproduced the failure and accepted a replay of the known patch. Fresh Tirion attempts on the browser regression and the year-zero case were held because the candidates exceeded scope, failed the protected check, or lacked a completed receipt. No fresh patch was published.
+The reusable verifier reproduced the failure and accepted a replay of the known patch. Fresh Tirion attempts on the browser regression and the year-zero case were held because the candidates exceeded scope, failed the protected check, or lacked a completed receipt. No fresh patch was published in those initial attempts; the later independent repairs are described below.
 
 The retry now distinguishes the original assertion from a new failure. A candidate that introduces a different failure is discarded before the next attempt. The checkpoint records each attempt's receipt and test outcome.
 
@@ -32,3 +32,10 @@ The Life Admin repair drafts are open. The later [home-link repair](https://gith
 ## Independent two-route repair
 
 A fresh Tirion repair then handled both Overview routes from the original short report and protected test feedback. It changed only the approved source file. Omega verified three failing baseline runs and three passing candidate runs. On the same commit, the full Life Admin CI workflow passed and SonarQube measured 100% coverage on the new code. [Draft repair](https://github.com/Aditya030207/life-admin-dashboard/pull/4) · [Full CI](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51129059109) · [SonarQube gate](https://sonarcloud.io/dashboard?id=Aditya030207_life-admin-dashboard&pullRequest=4) · [Browser coverage run](https://github.com/Aditya030207/life-admin-dashboard/actions/runs/51131839881)
+
+
+## Later year-zero recovery · 23 December
+
+The original year-zero candidate in run 51280610993 passed focused tests but failed its full build. It remains held. A different fresh Tirion candidate in [recovery run 51395079425](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51395079425) passed protected replays, full tests and build, then exact CI and a measured Sonar scan as [draft #7](https://github.com/Aditya030207/life-admin-dashboard/pull/7). Its removed invalid-date message remains a review item. Neither the earlier reference patch nor its checks are credited to this candidate. See the [run-by-run recovery history](hosted-repair-recovery.md).
+
+This clarification was written after the submission deadline. Historical receipts and repair drafts are unchanged.

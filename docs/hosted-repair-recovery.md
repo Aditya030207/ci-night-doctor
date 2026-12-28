@@ -1,5 +1,7 @@
 # Recovering the two hosted repair holds
 
+> **Post-submission documentation update · 28 December 2026.** Corrections below distinguish recorded runs. They do not change historical logs, the submitted video, or the evidence available by the 23 December deadline.
+
 The completed [original shift](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51280610993) remains historical: 370 active monitoring minutes and 28/28 Omega reviews, with two shipping/review holds. Recovery uses fresh runs and does not restart or amend that shift.
 
 ## What failed

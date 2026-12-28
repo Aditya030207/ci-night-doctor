@@ -12,6 +12,8 @@
 [![SonarQube main quality gate](https://sonarcloud.io/api/project_badges/measure?project=Aditya030207_ci-night-doctor&metric=alert_status)](https://sonarcloud.io/project/overview?id=Aditya030207_ci-night-doctor)
 [![MIT License](https://img.shields.io/badge/license-MIT-285c45)](LICENSE)
 
+> **Post-submission documentation update · 28 December 2026.** Corrections below distinguish recorded runs. They do not change historical logs, the submitted video, or the evidence available by the 23 December deadline.
+
 ## Latest verified two-repository recovery
 
 **Both exact repair drafts are ready for maintainer review.** The [fresh recovery](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51395079425) qualified both patches; the [short hosted pilot](https://github.com/Aditya030207/ci-night-doctor/actions/runs/51398064664) passed both runner jobs, completed **4/4 Omega handovers**, and published a **Verified** report after **2 active minutes**. This is separate from the six-hour evidence below.
